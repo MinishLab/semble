@@ -16,6 +16,7 @@ from semble.installer.agents import (
     SEMBLE_START,
     SKILL_POINTER,
     IntegrationType,
+    _copilot_config_dir,
     _vscode_mcp_path,
     _xdg_jsonc_path,
     is_detected,
@@ -569,6 +570,28 @@ def test_is_detected_false_on_other_os_error(monkeypatch, tmp_path):
 
     monkeypatch.setattr(Path, "stat", _not_a_dir)
     assert not is_detected(agent)
+
+
+def test_copilot_detection_and_config_dir(monkeypatch, tmp_path):
+    """GitHub Copilot checks the copilot binary, ~/.copilot, and legacy ~/.config/github-copilot."""
+    agent = next(a for a in AGENTS if a.id == "copilot")
+    assert agent.binary == "copilot"
+
+    monkeypatch.setattr("semble.installer.agents._HOME", tmp_path)
+    # Neither directory exists -> defaults to ~/.copilot
+    assert _copilot_config_dir() == tmp_path / ".copilot"
+
+    # Only legacy ~/.config/github-copilot exists -> falls back to legacy path
+    legacy = tmp_path / ".config" / "github-copilot"
+    legacy.mkdir(parents=True)
+    assert _copilot_config_dir() == legacy
+    assert is_detected(replace(agent, binary=None, config_dir=_copilot_config_dir()))
+
+    # ~/.copilot exists -> prefers ~/.copilot over legacy
+    primary = tmp_path / ".copilot"
+    primary.mkdir()
+    assert _copilot_config_dir() == primary
+    assert is_detected(replace(agent, binary=None, config_dir=_copilot_config_dir()))
 
 
 def test_checkbox(monkeypatch):
