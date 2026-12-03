@@ -119,9 +119,10 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         except ValueError as exc:
             return str(exc)
         results = index.search(query, top_k=top_k, max_snippet_lines=max_snippet_lines)
+        # MCP transports encode tool responses as UTF-8 regardless of the terminal encoding.
         if not results:
-            return json.dumps({"error": "No results found."})
-        return json.dumps(format_results(query, results, max_snippet_lines, index.sources))
+            return json.dumps({"error": "No results found."}, ensure_ascii=False)
+        return json.dumps(format_results(query, results, max_snippet_lines, index.sources), ensure_ascii=False)
 
     @server.tool()
     async def find_related(
@@ -166,9 +167,9 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
             )
         results = index.find_related(chunk, top_k=top_k, max_snippet_lines=max_snippet_lines)
         if not results:
-            return json.dumps({"error": f"No related chunks found for {file_path}:{line}."})
+            return json.dumps({"error": f"No related chunks found for {file_path}:{line}."}, ensure_ascii=False)
         label = f"Chunks related to {file_path}:{line}"
-        return json.dumps(format_results(label, results, max_snippet_lines, index.sources))
+        return json.dumps(format_results(label, results, max_snippet_lines, index.sources), ensure_ascii=False)
 
     return server
 
