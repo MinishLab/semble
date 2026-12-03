@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import io
 import json
 import signal
 import sys
@@ -10,8 +11,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from semble.cli import _cli_main, _maybe_save_index, _run_clear, main
+from semble.cli import _cli_main, _maybe_save_index, _print_results, _run_clear, main
 from semble.types import ContentType, SearchResult
+from semble.utils import format_results
 from semble.version import __version__
 from tests.conftest import make_chunk
 
@@ -154,6 +156,34 @@ def test_main_dispatches_to_cli(
     with patch("semble.cli.SembleIndex.from_path", return_value=fake_index):
         main()
     assert "query text" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("encoding", "expected"),
+    [
+        ("utf-8", "café 咖啡"),
+        ("utf-16", "café 咖啡"),
+        ("cp65001", "café 咖啡"),
+        ("cp1251", r"caf\u00e9 \u5496\u5561"),
+        (None, r"caf\u00e9 \u5496\u5561"),
+    ],
+)
+def test_print_results_json_respects_stdout_encoding(
+    encoding: str | None, expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CLI JSON uses literal Unicode for UTF streams and ASCII escapes otherwise."""
+    chunk = make_chunk('def cafe():\n    return "café 咖啡"', "example.py")
+    payload = format_results("cafe", [SearchResult(chunk=chunk, score=0.9)])
+    buffer = io.BytesIO()
+    stdout = io.StringIO() if encoding is None else io.TextIOWrapper(buffer, encoding=encoding)
+    with buffer, stdout, monkeypatch.context() as streams:
+        streams.setattr(sys, "stdout", stdout)
+        _print_results(payload, "json")
+        stdout.flush()
+        text = stdout.getvalue() if isinstance(stdout, io.StringIO) else buffer.getvalue().decode(stdout.encoding)
+
+    assert expected in text
+    assert json.loads(text) == payload
 
 
 @pytest.mark.parametrize(
