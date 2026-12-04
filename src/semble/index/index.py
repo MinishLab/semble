@@ -353,6 +353,12 @@ class SembleIndex:
                 f"Unsupported index format {found_version!r}; expected {CACHE_FORMAT_VERSION}. "
                 "Rebuild it with SembleIndex.from_path(<source directory>) before searching again."
             )
+        found_sparse_model, sparse_model = metadata.get("sparse_model_path"), resolve_sparse_model_name()
+        if found_sparse_model != sparse_model:
+            raise ValueError(
+                f"Index was built with sparse model {found_sparse_model!r}, but {sparse_model!r} is set. "
+                "Set SEMBLE_SPARSE_MODEL_NAME to match, or rebuild it with SembleIndex.from_path(<source directory>)."
+            )
 
         sparse_index = SparseIndex.load(persistence_paths.sparse_index)
         semantic_index = SelectableBasicBackend.load(persistence_paths.semantic_index)

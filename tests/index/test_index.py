@@ -296,7 +296,11 @@ def test_load_from_disk_missing_files_reports_them(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("corruption", "message"),
-    [("version", "SembleIndex.from_path"), ("counts", "inconsistent document counts")],
+    [
+        ("version", "SembleIndex.from_path"),
+        ("sparse_model", "SEMBLE_SPARSE_MODEL_NAME"),
+        ("counts", "inconsistent document counts"),
+    ],
 )
 def test_load_from_disk_rejects_incompatible_state(
     corruption: str, message: str, tmp_path: Path, indexed_index: SembleIndex
@@ -307,6 +311,10 @@ def test_load_from_disk_rejects_incompatible_state(
         path = tmp_path / "metadata.json"
         data = orjson.loads(path.read_bytes())
         del data["cache_version"]
+    elif corruption == "sparse_model":
+        path = tmp_path / "metadata.json"
+        data = orjson.loads(path.read_bytes())
+        data["sparse_model_path"] = "other/sparse"
     else:
         path = tmp_path / "chunks.json"
         data = orjson.loads(path.read_bytes())[:-1]
