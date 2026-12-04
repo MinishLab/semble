@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from unittest.mock import patch
 
@@ -151,3 +152,21 @@ def test_load_sparse_model_unreachable_hub_raises_helpful_error(monkeypatch: pyt
     ):
         with pytest.raises(RuntimeError, match="SEMBLE_SPARSE_MODEL_NAME"):
             load_sparse_model()
+
+
+@pytest.mark.parametrize(
+    ("message", "shown"),
+    [
+        ("Set norm_coefficient to `1.0`, which does not match config value `2.0`. Updating config.", False),
+        ("Set k1 to `0.5`, which does not match config value `0.4`. Updating config.", True),
+    ],
+)
+def test_load_sparse_model_hides_only_norm_coefficient_warning(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, message: str, shown: bool
+) -> None:
+    """Loading the sparse model hides model2vec's warning about our norm coefficient but keeps other warnings."""
+    monkeypatch.setenv("SEMBLE_SPARSE_MODEL_NAME", f"filter/test-{shown}")
+    with patch("semble.index.sparse_index.SparseStaticModel.from_pretrained"):
+        load_sparse_model()
+    logging.getLogger("model2vec.base").warning(message)
+    assert (message in caplog.text) is shown
