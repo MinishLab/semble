@@ -287,7 +287,7 @@ Indexes are cached to disk automatically on the first search. On subsequent runs
 
 ### Using a custom model
 
-If you would like to use another model, you can set your `SEMBLE_MODEL_NAME` environment variable to a local path or Hugging Face repository. This path is read verbatim, and should contain a [`Model2Vec`](https://github.com/MinishLab/model2vec) compatible model. This is particularly useful if you can't access Hugging Face at runtime.
+If you would like to use another model, you can set your `SEMBLE_MODEL_NAME` environment variable to a local path or Hugging Face repository. This path is read verbatim, and should contain a [`Model2Vec`](https://github.com/MinishLab/model2vec) compatible model. This is particularly useful if you can't access Hugging Face at runtime. The sparse model ([Shimmer](https://huggingface.co/minishlab/shimmer) by default) can be set the same way with `SEMBLE_SPARSE_MODEL_NAME`.
 
 ## Acknowledgements
 

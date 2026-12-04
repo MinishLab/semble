@@ -21,6 +21,7 @@ from semble.cache import (
 from semble.chunking.chunking import _DESIRED_CHUNK_LENGTH_CHARS
 from semble.index.types import CACHE_FORMAT_VERSION
 from semble.types import ContentType
+from semble.utils import DEFAULT_SPARSE_MODEL_NAME
 
 
 def test_find_index_from_cache_folder_local_path(tmp_path: Path) -> None:
@@ -138,6 +139,7 @@ def _write_metadata(
         json.dumps(
             {
                 "model_path": model_path,
+                "sparse_model_path": DEFAULT_SPARSE_MODEL_NAME,
                 "content_type": content_type,
                 "time": write_time,
                 "files": {file_path: {} for file_path in file_paths or []},
@@ -203,6 +205,7 @@ def test_get_validated_cache_reads_utf8_metadata_with_non_ascii_file_paths(tmp_p
         json.dumps(
             {
                 "model_path": "my/model",
+                "sparse_model_path": DEFAULT_SPARSE_MODEL_NAME,
                 "content_type": ["docs"],
                 "time": 0.0,
                 "files": {non_ascii_path: {}},

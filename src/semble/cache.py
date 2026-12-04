@@ -16,7 +16,7 @@ from semble.index.files import FileStatus, get_extensions, get_file_status
 from semble.index.sparse_index import SparseIndex
 from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, PersistencePath, PreviousIndex, make_chunk_id
 from semble.types import Chunk, ContentType
-from semble.utils import is_git_url, resolve_model_name
+from semble.utils import is_git_url, resolve_model_name, resolve_sparse_model_name
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +104,11 @@ def _metadata_matches(metadata: dict, model_path: str, content: Sequence[Content
         chunk_size_ok = metadata.get("chunk_size") == _DESIRED_CHUNK_LENGTH_CHARS
         version_ok = metadata.get("cache_version") == CACHE_FORMAT_VERSION
         return (
-            metadata["model_path"] == model_path and set(content_type) == set(content) and chunk_size_ok and version_ok
+            metadata["model_path"] == model_path
+            and metadata.get("sparse_model_path") == resolve_sparse_model_name()
+            and set(content_type) == set(content)
+            and chunk_size_ok
+            and version_ok
         )
     except (KeyError, ValueError):
         return False

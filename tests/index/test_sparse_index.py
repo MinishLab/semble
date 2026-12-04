@@ -1,9 +1,13 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
+from huggingface_hub.errors import LocalEntryNotFoundError
 
+from semble.index import sparse_index
 from semble.index.sparse_index import SparseIndex, load_sparse_model
+from tests.conftest import FakeSparseModel
 
 
 def _build(docs: dict[str, str]) -> SparseIndex:
@@ -14,11 +18,11 @@ def _build(docs: dict[str, str]) -> SparseIndex:
     return index
 
 
-def test_scores_match_model_dot_product() -> None:
+def test_scores_match_model_dot_product(fake_sparse_model: FakeSparseModel) -> None:
     """Scores equal the dot product of the model's query and document encodings."""
     docs = {"a": "def authenticate(token): return token", "b": "def login(password): pass"}
     index = _build(docs)
-    model = load_sparse_model()
+    model = fake_sparse_model
     expected = (model.encode_query("authenticate") @ model.encode_document(list(docs.values())).T).toarray().ravel()
     np.testing.assert_allclose(index.get_scores("authenticate"), expected, rtol=1e-5)
     assert index.get_scores("authenticate")[0] > index.get_scores("authenticate")[1]
@@ -122,3 +126,28 @@ def test_load_rejects_corrupt_index(corrupt: dict[str, np.ndarray] | None, tmp_p
 
     with pytest.raises(ValueError, match="Persisted sparse index"):
         SparseIndex.load(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("env_value", "expected_path"), [(None, "minishlab/shimmer"), ("local/shimmer", "local/shimmer")]
+)
+def test_load_sparse_model_path(monkeypatch: pytest.MonkeyPatch, env_value: str | None, expected_path: str) -> None:
+    """The sparse model defaults to Shimmer and can be set with SEMBLE_SPARSE_MODEL_NAME."""
+    if env_value is None:
+        monkeypatch.delenv("SEMBLE_SPARSE_MODEL_NAME", raising=False)
+    else:
+        monkeypatch.setenv("SEMBLE_SPARSE_MODEL_NAME", env_value)
+    sparse_index._load_cached.cache_clear()
+    with patch("semble.index.sparse_index.SparseStaticModel.from_pretrained") as from_pretrained:
+        load_sparse_model()
+    assert from_pretrained.call_args.args == (expected_path,)
+
+
+def test_load_sparse_model_unreachable_hub_raises_helpful_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unreachable Hub points to SEMBLE_SPARSE_MODEL_NAME instead of a generic Hub error."""
+    monkeypatch.setenv("SEMBLE_SPARSE_MODEL_NAME", "offline/sparse")
+    with patch(
+        "semble.index.sparse_index.SparseStaticModel.from_pretrained", side_effect=LocalEntryNotFoundError("offline")
+    ):
+        with pytest.raises(RuntimeError, match="SEMBLE_SPARSE_MODEL_NAME"):
+            load_sparse_model()

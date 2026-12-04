@@ -8,9 +8,11 @@ from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
+from huggingface_hub.errors import LocalEntryNotFoundError
 from model2vec.sparse import SparseStaticModel
 
-_MODEL_NAME = "minishlab/shimmer"
+from semble.utils import resolve_sparse_model_name
+
 _NORM_COEFFICIENT = 1.0  # Query token weight exponent.
 
 
@@ -19,11 +21,23 @@ def _drop_norm_coefficient_warning(record: logging.LogRecord) -> bool:
     return not record.getMessage().startswith("Set norm_coefficient")
 
 
-@cache
 def load_sparse_model() -> SparseStaticModel:
-    """Load the sparse model once."""
+    """Load the sparse model set by SEMBLE_SPARSE_MODEL_NAME, or the default."""
+    return _load_cached(resolve_sparse_model_name())
+
+
+@cache
+def _load_cached(model_path: str) -> SparseStaticModel:
+    """Load a sparse model and cache it."""
     logging.getLogger("model2vec.base").addFilter(_drop_norm_coefficient_warning)
-    return SparseStaticModel.from_pretrained(_MODEL_NAME, force_download=False, norm_coefficient=_NORM_COEFFICIENT)
+    try:
+        return SparseStaticModel.from_pretrained(model_path, force_download=False, norm_coefficient=_NORM_COEFFICIENT)
+    except LocalEntryNotFoundError as e:
+        raise RuntimeError(
+            f"Could not download sparse model '{model_path}' from the Hugging Face Hub (huggingface.co). This is a "
+            "one-time download that is cached afterwards. Check your network access to the Hub, or set "
+            "SEMBLE_SPARSE_MODEL_NAME to a local path."
+        ) from e
 
 
 class SparseIndex:

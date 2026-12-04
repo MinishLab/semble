@@ -25,7 +25,7 @@ from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, Persiste
 from semble.search import _search_semantic, search
 from semble.stats import save_search_stats
 from semble.types import CallType, Chunk, ContentType, IndexStats, SearchResult
-from semble.utils import is_git_url
+from semble.utils import is_git_url, resolve_sparse_model_name
 
 _GIT_CLONE_TIMEOUT = int(os.environ.get("SEMBLE_CLONE_TIMEOUT", 60))
 _DEFAULT_CONTENT: tuple[ContentType, ...] = (ContentType.CODE,)
@@ -398,6 +398,7 @@ class SembleIndex:
             "root_path": root_str,
             "time": datetime.now().timestamp(),
             "model_path": self._model_path,
+            "sparse_model_path": resolve_sparse_model_name(),
             "content_type": list(x.value for x in self._content),
             "chunk_size": _DESIRED_CHUNK_LENGTH_CHARS,
             "cache_version": CACHE_FORMAT_VERSION,

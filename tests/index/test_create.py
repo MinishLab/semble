@@ -173,6 +173,7 @@ def _build_valid_cache(index_path: Path, mock_model: Any) -> dict:
         "missing_cache",
         "missing_files_key",
         "metadata_mismatch",
+        "sparse_model_mismatch",
         "component_length_mismatch",
         "length_mismatch",
         "overlapping_entries",
@@ -190,6 +191,8 @@ def test_load_previous_for_incremental_fails_closed(corrupt: str, tmp_path: Path
             del metadata["files"]
         elif corrupt == "metadata_mismatch":
             metadata["model_path"] = "other/model"
+        elif corrupt == "sparse_model_mismatch":
+            metadata["sparse_model_path"] = "other/sparse"
         elif corrupt == "component_length_mismatch":
             chunks_path = index_path / "chunks.json"
             chunks = orjson.loads(chunks_path.read_bytes())
