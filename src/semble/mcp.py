@@ -119,7 +119,6 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         except ValueError as exc:
             return str(exc)
         results = index.search(query, top_k=top_k, max_snippet_lines=max_snippet_lines)
-        # MCP transports encode tool responses as UTF-8 regardless of the terminal encoding.
         if not results:
             return json.dumps({"error": "No results found."}, ensure_ascii=False)
         return json.dumps(format_results(query, results, max_snippet_lines, index.sources), ensure_ascii=False)

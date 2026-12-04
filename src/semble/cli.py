@@ -174,8 +174,7 @@ def _print_results(out: dict, output_format: str) -> None:
     """Print a format_results() payload as JSON or as human-readable text."""
     if output_format == "json":
         # Legacy encodings may reject or alter non-ASCII characters, so keep their JSON ASCII-only.
-        encoding = getattr(sys.stdout, "encoding", "") or ""
-        ensure_ascii = not encoding or not codecs.lookup(encoding).name.startswith("utf")
+        ensure_ascii = not codecs.lookup(sys.stdout.encoding or "ascii").name.startswith("utf")
         print(json.dumps(out, ensure_ascii=ensure_ascii))
     elif "error" in out:
         print(out["error"])

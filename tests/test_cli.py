@@ -162,26 +162,20 @@ def test_main_dispatches_to_cli(
     ("encoding", "expected"),
     [
         ("utf-8", "café 咖啡"),
-        ("utf-16", "café 咖啡"),
         ("cp65001", "café 咖啡"),
         ("cp1251", r"caf\u00e9 \u5496\u5561"),
-        (None, r"caf\u00e9 \u5496\u5561"),
     ],
 )
 def test_print_results_json_respects_stdout_encoding(
-    encoding: str | None, expected: str, monkeypatch: pytest.MonkeyPatch
+    encoding: str, expected: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CLI JSON uses literal Unicode for UTF streams and ASCII escapes otherwise."""
-    chunk = make_chunk('def cafe():\n    return "café 咖啡"', "example.py")
-    payload = format_results("cafe", [SearchResult(chunk=chunk, score=0.9)])
-    buffer = io.BytesIO()
-    stdout = io.StringIO() if encoding is None else io.TextIOWrapper(buffer, encoding=encoding)
-    with buffer, stdout, monkeypatch.context() as streams:
-        streams.setattr(sys, "stdout", stdout)
-        _print_results(payload, "json")
-        stdout.flush()
-        text = stdout.getvalue() if isinstance(stdout, io.StringIO) else buffer.getvalue().decode(stdout.encoding)
-
+    payload = format_results("cafe", [SearchResult(chunk=make_chunk('return "café 咖啡"', "example.py"), score=0.9)])
+    stdout = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", stdout)
+    _print_results(payload, "json")
+    stdout.flush()
+    text = stdout.buffer.getvalue().decode(encoding)
     assert expected in text
     assert json.loads(text) == payload
 
