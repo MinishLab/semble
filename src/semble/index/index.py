@@ -18,9 +18,9 @@ from vicinity.backends.basic import BasicArgs
 
 from semble.cache import get_validated_cache, load_previous_for_incremental
 from semble.chunking.chunking import _DESIRED_CHUNK_LENGTH_CHARS
-from semble.index.bm25 import BM25
 from semble.index.create import create_index_from_path
 from semble.index.dense import SelectableBasicBackend, load_model
+from semble.index.sparse_index import SparseIndex
 from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, PersistencePath, PreviousIndex
 from semble.search import _search_semantic, search
 from semble.stats import save_search_stats
@@ -56,7 +56,7 @@ class SembleIndex:
     def __init__(
         self,
         model: StaticModel,
-        bm25_index: BM25,
+        sparse_index: SparseIndex,
         semantic_index: SelectableBasicBackend,
         chunks: list[Chunk],
         model_path: str,
@@ -68,7 +68,7 @@ class SembleIndex:
         """Initialize a SembleIndex. Should be created with from_path or from_git.
 
         :param model: Embedding model to use.
-        :param bm25_index: The bm25 index.
+        :param sparse_index: The sparse index.
         :param semantic_index: The semantic index.
         :param chunks: The found chunks.
         :param model_path: Path to the model file.
@@ -79,7 +79,7 @@ class SembleIndex:
         """
         self.model = model
         self.chunks: list[Chunk] = chunks
-        self._bm25_index: BM25 = bm25_index
+        self._sparse_index: SparseIndex = sparse_index
         self._semantic_index: SelectableBasicBackend = semantic_index
         self._model_path: str = model_path
         self._root: Path | None = root
@@ -193,13 +193,13 @@ class SembleIndex:
         chunks = [
             replace(chunk, file_path=f"{label}/{chunk.file_path}") for label, index in parts for chunk in index.chunks
         ]
-        bm25 = BM25.merge([(label, index._bm25_index) for label, index in parts])
+        sparse = SparseIndex.merge([(label, index._sparse_index) for label, index in parts])
         vectors = np.vstack([index._semantic_index.vectors for _, index in parts])
 
         first = parts[0][1]
         merged = cls(
             first.model,
-            bm25,
+            sparse,
             SelectableBasicBackend(vectors, BasicArgs()),
             chunks,
             first._model_path,
@@ -304,7 +304,7 @@ class SembleIndex:
         :param query: Natural-language or keyword query string.
         :param top_k: Maximum number of results to return.
         :param alpha: Blend weight for hybrid score combination; 1.0 = full semantic
-            weight, 0.0 = full BM25 weight. None auto-detects from query type.
+            weight, 0.0 = full sparse weight. None auto-detects from query type.
         :param filter_languages: Optional list of language codes; if set, only chunks in
             these languages are returned.
         :param filter_paths: Optional list of repo-relative file paths; if set, only
@@ -324,7 +324,7 @@ class SembleIndex:
             query,
             self.model,
             self._semantic_index,
-            self._bm25_index,
+            self._sparse_index,
             self.chunks,
             top_k,
             alpha=alpha,
@@ -354,10 +354,10 @@ class SembleIndex:
                 "Rebuild it with SembleIndex.from_path(<source directory>) before searching again."
             )
 
-        bm25_index = BM25.load(persistence_paths.bm25_index)
+        sparse_index = SparseIndex.load(persistence_paths.sparse_index)
         semantic_index = SelectableBasicBackend.load(persistence_paths.semantic_index)
         chunks = [Chunk.from_dict(item) for item in orjson.loads(persistence_paths.chunks.read_bytes())]
-        if not (len(chunks) == len(bm25_index.doc_order) == semantic_index.vectors.shape[0]):
+        if not (len(chunks) == len(sparse_index.doc_order) == semantic_index.vectors.shape[0]):
             raise ValueError("Persisted index components have inconsistent document counts")
         root_path = metadata["root_path"]
         model_path = metadata["model_path"]
@@ -372,7 +372,7 @@ class SembleIndex:
 
         return cls(
             model,
-            bm25_index,
+            sparse_index,
             semantic_index,
             chunks,
             model_path,
@@ -389,7 +389,7 @@ class SembleIndex:
 
         persistence_paths = PersistencePath.from_path(path)
 
-        self._bm25_index.save(persistence_paths.bm25_index)
+        self._sparse_index.save(persistence_paths.sparse_index)
         self._semantic_index.save(persistence_paths.semantic_index)
         persistence_paths.chunks.write_bytes(orjson.dumps(self.chunks))
 
@@ -415,9 +415,9 @@ def _build(
     previous: PreviousIndex | None = None,
 ) -> SembleIndex:
     """Index a resolved directory, storing chunk paths relative to it."""
-    bm25_index, semantic_index, chunks, manifest = create_index_from_path(
+    sparse_index, semantic_index, chunks, manifest = create_index_from_path(
         path, model=model, content=content, display_root=path, previous=previous, show_progress_bar=show_progress_bar
     )
     return SembleIndex(
-        model, bm25_index, semantic_index, chunks, model_path, root=path, content=content, manifest=manifest
+        model, sparse_index, semantic_index, chunks, model_path, root=path, content=content, manifest=manifest
     )

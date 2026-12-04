@@ -132,7 +132,7 @@ def _write_metadata(
 ) -> None:
     path.mkdir(parents=True, exist_ok=True)
     (path / "chunks.json").write_text("[]")
-    (path / "bm25_index").write_text("")
+    (path / "sparse_index").write_text("")
     (path / "semantic_index").write_text("")
     (path / "metadata.json").write_text(
         json.dumps(
@@ -192,7 +192,7 @@ def test_get_validated_cache_reads_utf8_metadata_with_non_ascii_file_paths(tmp_p
     index_path = tmp_path / "index"
     index_path.mkdir(parents=True)
     (index_path / "chunks.json").write_text("[]")
-    (index_path / "bm25_index").write_text("")
+    (index_path / "sparse_index").write_text("")
     (index_path / "semantic_index").write_text("")
 
     non_ascii_path = "docs\\测试检查清单.md"
@@ -256,7 +256,7 @@ def test_get_validated_cache_legacy_metadata_returns_none(tmp_path: Path) -> Non
     index_path = tmp_path / "index"
     index_path.mkdir(parents=True)
     (index_path / "chunks.json").write_text("[]")
-    (index_path / "bm25_index").write_text("")
+    (index_path / "sparse_index").write_text("")
     (index_path / "semantic_index").write_text("")
     (index_path / "metadata.json").write_text(json.dumps({"model_path": "my/model", "time": 0.0}))
     with patch("semble.cache.find_index_from_cache_folder", return_value=index_path):

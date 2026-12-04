@@ -18,7 +18,6 @@ from tqdm import tqdm
 from vicinity.backends.basic import BasicArgs
 
 from semble.chunking import chunk_source
-from semble.index.bm25 import BM25
 from semble.index.dense import SelectableBasicBackend, embed_chunks
 from semble.index.file_walker import walk_files
 from semble.index.files import (
@@ -29,9 +28,9 @@ from semble.index.files import (
     get_file_status,
     read_file_text,
 )
-from semble.index.sparse import enrich_for_bm25
+from semble.index.sparse import enrich_for_sparse
+from semble.index.sparse_index import SparseIndex
 from semble.index.types import FileManifestEntry, PreviousIndex, make_chunk_id
-from semble.tokens import tokenize
 from semble.types import Chunk, ContentType, EmbeddingMatrix
 
 logger = logging.getLogger(__name__)
@@ -42,9 +41,6 @@ _MIN_FILES_FOR_PROCESSES = 200
 _MAX_FILES_IN_FLIGHT = 256
 # New chunks are embedded together once this many have accumulated.
 _EMBED_BATCH_SIZE = 1024
-
-# A file's chunks and their BM25 tokens.
-_ChunkedFile = tuple[list[Chunk], list[list[str]]]
 
 
 def _warn_skipped_large(skipped_large: list[str]) -> None:
@@ -60,14 +56,13 @@ def _warn_skipped_large(skipped_large: list[str]) -> None:
         )
 
 
-def _chunk_file(file_path: Path, indexed_path: str) -> _ChunkedFile | None:
-    """Chunk a file and tokenize its chunks for BM25, or return None if it can't be read."""
+def _chunk_file(file_path: Path, indexed_path: str) -> list[Chunk] | None:
+    """Chunk a file, or return None if it can't be read."""
     try:
         source = read_file_text(file_path)
     except OSError:
         return None
-    file_chunks = chunk_source(source, indexed_path, detect_language(file_path))
-    return file_chunks, [tokenize(enrich_for_bm25(chunk)) for chunk in file_chunks]
+    return chunk_source(source, indexed_path, detect_language(file_path))
 
 
 def _init_worker() -> None:
@@ -83,7 +78,7 @@ def _init_worker() -> None:
     threading.Thread(target=wait_and_exit, daemon=True).start()
 
 
-def _chunk_files(files: list[tuple[Path, str]]) -> Generator[_ChunkedFile | None, None, None]:
+def _chunk_files(files: list[tuple[Path, str]]) -> Generator[list[Chunk] | None, None, None]:
     """Chunk files in order, in SEMBLE_INDEX_WORKERS worker processes when there are enough files."""
     workers = int(os.environ.get("SEMBLE_INDEX_WORKERS", 0))
     executor = None
@@ -130,17 +125,17 @@ def _stat_files(
 
 
 def _reindex_file(
-    bm25_index: BM25,
+    sparse_index: SparseIndex,
     indexed_path: str,
-    file_tokens: list[list[str]],
+    file_chunks: list[Chunk],
     previous_entry: FileManifestEntry | None,
 ) -> None:
-    """Replace a file's BM25 postings: remove its old slots (if any), then add its new ones."""
+    """Replace a file's sparse postings: remove its old slots (if any), then add its new ones."""
     if previous_entry is not None:
         for slot in range(previous_entry.count):
-            bm25_index.remove_document(make_chunk_id(indexed_path, slot))
-    for slot, tokens in enumerate(file_tokens):
-        bm25_index.add_document(make_chunk_id(indexed_path, slot), tokens)
+            sparse_index.remove_document(make_chunk_id(indexed_path, slot))
+    for slot, chunk in enumerate(file_chunks):
+        sparse_index.add_document(make_chunk_id(indexed_path, slot), enrich_for_sparse(chunk))
 
 
 def _has_same_vector_layout(
@@ -162,7 +157,7 @@ def create_index_from_path(
     display_root: Path | None = None,
     previous: PreviousIndex | None = None,
     show_progress_bar: bool = False,
-) -> tuple[BM25, SelectableBasicBackend, list[Chunk], dict[str, FileManifestEntry]]:
+) -> tuple[SparseIndex, SelectableBasicBackend, list[Chunk], dict[str, FileManifestEntry]]:
     """Create an index from a resolved directory, optionally reusing a previous index's unchanged files.
 
     :param path: Resolved absolute path to index.
@@ -172,10 +167,10 @@ def create_index_from_path(
     :param previous: A previously built index to reuse unchanged files' chunks/embeddings/postings from.
     :param show_progress_bar: Show a progress bar on stderr while indexing.
     :raises ValueError: if no items were found, no index can be created.
-    :return: A BM25 index, semantic index, list of chunks, and file manifest.
+    :return: A sparse index, semantic index, list of chunks, and file manifest.
     """
-    # PreviousIndex is consumed; mutate BM25 in place to avoid a copy.
-    bm25_index = previous.bm25_index if previous is not None else BM25.empty()
+    # PreviousIndex is consumed; mutate the sparse index in place to avoid a copy.
+    sparse_index = previous.sparse_index if previous is not None else SparseIndex.empty()
     previous_manifest = previous.manifest if previous is not None else {}
 
     normalized = (content,) if isinstance(content, ContentType) else content
@@ -216,8 +211,8 @@ def create_index_from_path(
                 result = next(chunked)
                 if result is None:
                     continue
-                file_chunks, file_tokens = result
-                _reindex_file(bm25_index, indexed_path, file_tokens, previous_entry)
+                file_chunks = result
+                _reindex_file(sparse_index, indexed_path, file_chunks, previous_entry)
                 new_rows.extend(range(start, start + len(file_chunks)))
 
             chunks.extend(file_chunks)
@@ -229,7 +224,7 @@ def create_index_from_path(
     embedded_parts.append((new_rows, embed_chunks(model, [chunks[row] for row in new_rows])))
 
     for indexed_path in previous_manifest.keys() - manifest.keys():
-        _reindex_file(bm25_index, indexed_path, [], previous_manifest[indexed_path])
+        _reindex_file(sparse_index, indexed_path, [], previous_manifest[indexed_path])
 
     _warn_skipped_large(skipped_large)
 
@@ -244,7 +239,7 @@ def create_index_from_path(
             embeddings[start : start + len(vectors)] = vectors
     for rows, vectors in embedded_parts:
         embeddings[rows] = vectors
-    bm25_index.set_doc_order(chunk_ids)
+    sparse_index.set_doc_order(chunk_ids)
     semantic_index = SelectableBasicBackend(embeddings, BasicArgs())
 
-    return bm25_index, semantic_index, chunks, manifest
+    return sparse_index, semantic_index, chunks, manifest

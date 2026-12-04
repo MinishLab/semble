@@ -312,7 +312,7 @@ def _make_valid_index_dir(
     index_dir.mkdir(parents=True)
     # Create the files that PersistencePath.non_existing checks
     (index_dir / "chunks.json").write_text("[]")
-    (index_dir / "bm25_index").write_text("")
+    (index_dir / "sparse_index").write_text("")
     (index_dir / "semantic_index").write_text("")
     (index_dir / "metadata.json").write_text(metadata)
     return index_dir
@@ -338,7 +338,7 @@ def test_run_clear_index(
         bad_dir = tmp_path / "not-a-sha" / "index"
         bad_dir.mkdir(parents=True)
         (bad_dir / "chunks.json").write_text("[]")
-        (bad_dir / "bm25_index").write_text("")
+        (bad_dir / "sparse_index").write_text("")
         (bad_dir / "semantic_index").write_text("")
         (bad_dir / "metadata.json").write_text("{}")
     elif scenario == "incomplete":

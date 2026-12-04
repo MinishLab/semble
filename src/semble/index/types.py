@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from semble.index.bm25 import BM25
+from semble.index.sparse_index import SparseIndex
 from semble.types import Chunk, EmbeddingMatrix
 
-CACHE_FORMAT_VERSION = 2  # Bump when the persisted index schema changes.
+CACHE_FORMAT_VERSION = 3  # Bump when the persisted index schema changes.
 
 
 def make_chunk_id(indexed_path: str, slot: int) -> str:
@@ -19,14 +19,14 @@ class PersistencePath:
     """Simple model so that the save/load roundtrip is typed."""
 
     chunks: Path
-    bm25_index: Path
+    sparse_index: Path
     semantic_index: Path
     metadata: Path
 
     def non_existing(self) -> list[Path]:
         """Return all resolved that do not exist."""
         return [
-            path for path in [self.chunks, self.bm25_index, self.semantic_index, self.metadata] if not path.exists()
+            path for path in [self.chunks, self.sparse_index, self.semantic_index, self.metadata] if not path.exists()
         ]
 
     @classmethod
@@ -34,7 +34,7 @@ class PersistencePath:
         """Create a PersistencePath from a base path."""
         return PersistencePath(
             chunks=path / "chunks.json",
-            bm25_index=path / "bm25_index",
+            sparse_index=path / "sparse_index",
             semantic_index=path / "semantic_index",
             metadata=path / "metadata.json",
         )
@@ -61,4 +61,4 @@ class PreviousIndex:
     chunks: list[Chunk]
     vectors: EmbeddingMatrix
     manifest: dict[str, FileManifestEntry]
-    bm25_index: BM25
+    sparse_index: SparseIndex

@@ -1,7 +1,5 @@
 import re
 
-_TOKEN_RE = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
-
 # Split on camelCase/PascalCase boundaries:
 #   "HandlerStack" -> ["Handler", "Stack"]
 #   "getHTTPResponse" -> ["get", "HTTP", "Response"]
@@ -30,17 +28,3 @@ def split_identifier(token: str) -> list[str]:
     if len(parts) >= 2:
         return [lower, *parts]
     return [lower]
-
-
-def tokenize(text: str) -> list[str]:
-    """Split text into lowercase identifier-like tokens for BM25 indexing.
-
-    Compound identifiers (camelCase, PascalCase, snake_case) are expanded
-    into sub-tokens so that partial matches work. The original compound
-    token is preserved for exact-match boosting.
-    """
-    raw_tokens = _TOKEN_RE.findall(text)
-    result: list[str] = []
-    for tok in raw_tokens:
-        result.extend(split_identifier(tok))
-    return result

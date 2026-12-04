@@ -12,9 +12,10 @@ import pytest
 
 from semble.cache import load_previous_for_incremental
 from semble.index import create
-from semble.index.bm25 import BM25
 from semble.index.create import create_index_from_path
 from semble.index.index import SembleIndex
+from semble.index.sparse import enrich_for_sparse
+from semble.index.sparse_index import SparseIndex
 from semble.index.types import PreviousIndex, make_chunk_id
 from semble.types import ContentType
 
@@ -36,7 +37,7 @@ def test_incremental_reindex_reuses_updates_and_prunes(
     embed_batch_size: int,
     encode_calls: int,
 ) -> None:
-    """One incremental pass reuses unchanged vectors, re-embeds changes, and keeps BM25 slots current."""
+    """One incremental pass reuses unchanged vectors, re-embeds changes, and keeps sparse slots current."""
     monkeypatch.setattr(create, "_EMBED_BATCH_SIZE", embed_batch_size)
     mock_model.encode.side_effect = lambda texts, **_: np.eye(mock_model.dim, dtype=np.float32)[
         [zlib.crc32(text.encode()) % mock_model.dim for text in texts]
@@ -53,7 +54,7 @@ def test_incremental_reindex_reuses_updates_and_prunes(
             "emptying.py": "def becomes_empty():\n    return 4\n",
         },
     )
-    bm25_before, semantic_before, chunks_before, manifest_before = create_index_from_path(
+    sparse_before, semantic_before, chunks_before, manifest_before = create_index_from_path(
         tmp_path, mock_model, display_root=tmp_path
     )
     assert mock_model.encode.call_count == encode_calls
@@ -65,13 +66,13 @@ def test_incremental_reindex_reuses_updates_and_prunes(
         chunks=chunks_before,
         vectors=semantic_before.vectors,
         manifest=manifest_before,
-        bm25_index=bm25_before,
+        sparse_index=sparse_before,
     )
     _, semantic_unchanged, _, _ = create_index_from_path(tmp_path, mock_model, display_root=tmp_path, previous=previous)
     assert semantic_unchanged.vectors is semantic_before.vectors
 
     (tmp_path / "b.py").write_text("def changed_value():\n    return 999\n")
-    bm25_before, semantic_before, chunks_before, manifest_before = create_index_from_path(
+    sparse_before, semantic_before, chunks_before, manifest_before = create_index_from_path(
         tmp_path, mock_model, display_root=tmp_path, previous=previous
     )
     assert semantic_before.vectors is previous.vectors
@@ -79,13 +80,13 @@ def test_incremental_reindex_reuses_updates_and_prunes(
         chunks=chunks_before,
         vectors=semantic_before.vectors,
         manifest=manifest_before,
-        bm25_index=bm25_before,
+        sparse_index=sparse_before,
     )
 
     (tmp_path / "c.py").unlink()
     (tmp_path / "emptying.py").write_text(" " * 128)
     _write_files(tmp_path, {"d.py": "def brand_new_term():\n    return 4\n"})
-    bm25_after, semantic_after, chunks_after, manifest_after = create_index_from_path(
+    sparse_after, semantic_after, chunks_after, manifest_after = create_index_from_path(
         tmp_path, mock_model, display_root=tmp_path, previous=previous
     )
 
@@ -100,15 +101,18 @@ def test_incremental_reindex_reuses_updates_and_prunes(
     assert "c.py" not in manifest_after
     assert "d.py" in manifest_after
     assert manifest_after["emptying.py"].count == 0
-    assert bm25_after.get_scores(["unique_gone"]).sum() == 0
-    assert bm25_after.get_scores(["becomes_empty"]).sum() == 0
-    assert bm25_after.get_scores(["brand", "new", "term"]).sum() > 0
+    rebuilt = SparseIndex.empty()
+    for chunk_id, chunk in zip(sparse_after.doc_order, chunks_after):
+        rebuilt.add_document(chunk_id, enrich_for_sparse(chunk))
+    rebuilt.set_doc_order(sparse_after.doc_order)
+    for query in ("unique_gone", "becomes_empty", "brand_new_term"):
+        np.testing.assert_allclose(sparse_after.get_scores(query), rebuilt.get_scores(query))
     expected_ids = {
         make_chunk_id(indexed_path, slot)
         for indexed_path, entry in manifest_after.items()
         for slot in range(entry.count)
     }
-    assert set(bm25_after.doc_order) == expected_ids
+    assert set(sparse_after.doc_order) == expected_ids
 
 
 def test_unreadable_file_is_skipped(mock_model: Any, tmp_path: Path) -> None:
@@ -172,7 +176,7 @@ def _build_valid_cache(index_path: Path, mock_model: Any) -> dict:
         "component_length_mismatch",
         "length_mismatch",
         "overlapping_entries",
-        "bm25_order_mismatch",
+        "sparse_order_mismatch",
         "corrupt_json",
     ],
 )
@@ -194,10 +198,10 @@ def test_load_previous_for_incremental_fails_closed(corrupt: str, tmp_path: Path
             metadata["files"]["a.py"]["count"] += 5
         elif corrupt == "overlapping_entries":
             metadata["files"]["b.py"]["start"] = metadata["files"]["a.py"]["start"]
-        elif corrupt == "bm25_order_mismatch":
-            bm25 = BM25.load(index_path / "bm25_index")
-            bm25.doc_order.reverse()
-            bm25.save(index_path / "bm25_index")
+        elif corrupt == "sparse_order_mismatch":
+            sparse = SparseIndex.load(index_path / "sparse_index")
+            sparse.doc_order.reverse()
+            sparse.save(index_path / "sparse_index")
         elif corrupt == "corrupt_json":
             (index_path / "chunks.json").write_bytes(b"{not json")
         (index_path / "metadata.json").write_bytes(orjson.dumps(metadata))
@@ -219,5 +223,5 @@ def test_load_previous_for_incremental_happy_path(mock_model: Any, tmp_path: Pat
         previous = load_previous_for_incremental(str(index_path.parent / "src"), None, [ContentType.CODE])
 
     assert previous is not None
-    assert len(previous.chunks) == previous.vectors.shape[0] == len(previous.bm25_index.doc_order)
+    assert len(previous.chunks) == previous.vectors.shape[0] == len(previous.sparse_index.doc_order)
     assert "a.py" in previous.manifest

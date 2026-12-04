@@ -287,7 +287,7 @@ def test_load_from_disk_missing_files_reports_them(tmp_path: Path) -> None:
 
     error_msg = str(exc_info.value)
     # The three missing files should all appear in the error message.
-    assert "bm25_index" in error_msg
+    assert "sparse_index" in error_msg
     assert "semantic_index" in error_msg
     assert "metadata.json" in error_msg
     # The file we did create should NOT be listed as missing.

@@ -1883,7 +1883,7 @@ wheels = [
 
 [[package]]
 name = "model2vec"
-version = "0.11.0"
+version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -1896,30 +1896,37 @@ dependencies = [
     { name = "tokenizers" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/96/74334c2560f8861617a6fcf4e1cd921c58714b15ff22dba7c586a374fe8d/model2vec-0.11.0.tar.gz", hash = "sha256:6d432ef78dc5704f3295d1c67af1b752261fc9101aa51ef446f2f1d7ba1e7bdd", size = 4525819, upload-time = "2026-11-27T16:38:55.774Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/ec/5b9da7ff734bf434c7b0faba0b890e3a29d279552e670c46b61d29345789/model2vec-0.12.0.tar.gz", hash = "sha256:a84a521a07a293106d04f105a23a79bac7226404af72da1b4cfae1726e5d00cc", size = 4541948, upload-time = "2026-12-04T13:58:10.572Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/a6/e93709a681681ba50aea8f5cd187b690e5191cfbb00bb437665ae0e61ef3/model2vec-0.11.0-py3-none-any.whl", hash = "sha256:71eb656c31c7ca60e59813ab1b81d49e86eafc8b5296a2025ce48ac2384a78cb", size = 89648, upload-time = "2026-11-27T16:38:54.525Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/84/9f9abecf90289800ae1c944eea28737d9e4f49ad944d1000c27df145dcbe/model2vec-0.12.0-py3-none-any.whl", hash = "sha256:63bb00ce7cdd298527dba63f72100938d96cfd125bc5d2b173409d60a4bb1daf", size = 101076, upload-time = "2026-12-04T13:58:09.026Z" },
+]
+
+[package.optional-dependencies]
+sparse = [
+    { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
 [[package]]
 name = "model2vec-rs"
-version = "0.5.1"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f4/90/a1b1320c93e169f052ff579102915806aa589d75d551add9b80a2d7e7212/model2vec_rs-0.5.1.tar.gz", hash = "sha256:db1ab1a79f06f5e6b0dc024704ab3be656f71bac80a79298ef71458384cd06da", size = 153596, upload-time = "2026-11-24T06:28:09.687Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/c4/5a8e36dfd66872ad461568fc85c5586657b568e73cb0fa74d0dde37571f0/model2vec_rs-0.6.0.tar.gz", hash = "sha256:f1353fcafb3ed388aa709f917df839d319e3eb272d01ae862dafa0bd27480b77", size = 157069, upload-time = "2026-12-04T09:15:49.652Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/43/cf/5eeb55291d1d365419a6ff1f8529be7be9408d690a43f28112de17bc2f86/model2vec_rs-0.5.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:19cbb19555229d5232cbd246ae11b7c1941def84048bf3871826db73e71cc8c2", size = 3422771, upload-time = "2026-11-24T06:27:56.665Z" },
-    { url = "https://files.pythonhosted.org/packages/53/0e/7c63cd068a92dbfa7f41930460a8ff7a5f30ffb60d49458c76e3018fa994/model2vec_rs-0.5.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:aa394460f15edd38cee31951d56bbf1d226ada2dea7baaaed373e3e9eb46c25a", size = 3320494, upload-time = "2026-11-24T06:27:58.298Z" },
-    { url = "https://files.pythonhosted.org/packages/35/ad/a2e1f6576599918f731e93687607d30fe0af89c336d738bc5f090765ffe6/model2vec_rs-0.5.1-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:8814f1a9aa24d291b07f4a934b0fa57ddf72376552f1db4e7f61a99923de6cdf", size = 3785520, upload-time = "2026-11-24T06:27:59.659Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/77/7634b609591c3f957a09b289acfde2b5f86488d952fc640438dc2db5df0c/model2vec_rs-0.5.1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4e71f701a1d389d5f7e7c021cd940b97bfc466f4bd64d5e0dd76f4ef81e59ab8", size = 3731888, upload-time = "2026-11-24T06:28:01.104Z" },
-    { url = "https://files.pythonhosted.org/packages/53/93/e881640e7e94bda8278f1996ecb7e9755105bc2b34f1477d3b0aa68942d9/model2vec_rs-0.5.1-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:e8271caa08343948d3d7459e065e1f2d27dfed664063247057c11604b54058f7", size = 10227143, upload-time = "2026-11-24T06:28:02.824Z" },
-    { url = "https://files.pythonhosted.org/packages/81/ae/dc39169e6f3a38aa1063776b3e596e28e3a811c12771e46c37c8b4dc2b86/model2vec_rs-0.5.1-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:92f0c0ee68920847ca51d4b42bd17d2b2637326fbde22947f9b40f50efef1d17", size = 10553805, upload-time = "2026-11-24T06:28:04.999Z" },
-    { url = "https://files.pythonhosted.org/packages/35/4c/4f75e995ce8f480dd6f3cbbc1103f452700422931b92f6d35382a04d4835/model2vec_rs-0.5.1-cp310-abi3-win_amd64.whl", hash = "sha256:34273ad17774ed90baa16c04313a805de5be08621966b45f0eca2a1df4b5b794", size = 3142384, upload-time = "2026-11-24T06:28:06.764Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/c6/ba5d52cffd746a0ec160f001d0595baecdd7d5a7be9c4862ced809f5d9e8/model2vec_rs-0.5.1-cp310-abi3-win_arm64.whl", hash = "sha256:aa89947cd02ec2f6b0ffe60504b3efd2d77e8e32205ebbae846f5da234c77a09", size = 2992357, upload-time = "2026-11-24T06:28:08.33Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/b0/c83f8cc51b4035a93018398578589280b24c25808adfe6cbce88a70291ea/model2vec_rs-0.6.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:78dbdc90ccc2bbeb910119318a8843c32c1b8ae2006c3bf2789d14da8e27a461", size = 3445704, upload-time = "2026-12-04T09:15:36.484Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/e0/12e50e0d3242d55239fcc106b1bdcb4b8f41a461cfb2d5874dc49a36c389/model2vec_rs-0.6.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:31a505dd1dbf024025302f1e2fcd0c641443541e30159640eabcce75b22e6011", size = 3352945, upload-time = "2026-12-04T09:15:37.895Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/5f/0dcc2ea5bb3da2ad4a68ecd85fbbdff5be57aafb209fc2a73f5a6b8f8f47/model2vec_rs-0.6.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:5fd84491455b2ca7774aa3168ad787b3742355553e019b3601dbb06b67a7c51e", size = 3818899, upload-time = "2026-12-04T09:15:39.535Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/fe/143ecccc1f6db5cec89685e841f601fd1a51f7032fa731aa33d06e34f5cd/model2vec_rs-0.6.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:c4724a0dac196be16a5351af56fe46ef9c64c03ed6c7495c8d7cc140f7cee9b7", size = 3754050, upload-time = "2026-12-04T09:15:41.024Z" },
+    { url = "https://files.pythonhosted.org/packages/32/f8/43ae3d3ac642849e6060d5aca2138a3eca599df0c7a0dbe90661947ce57a/model2vec_rs-0.6.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:61ae9dd1391da382f43ce72590c9e4158209f015290bd04367e44d9dadb2c979", size = 10260797, upload-time = "2026-12-04T09:15:43.265Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/c3/4e99e6adb96ebb417e5d09f7325b07e6313d6fbcf03f0878a94d5af9e488/model2vec_rs-0.6.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:91573c0140e90a0cd0279968aef8c15d9960b16a317a5e1811ac4a4aea9dcebd", size = 10579214, upload-time = "2026-12-04T09:15:45.295Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/26/eba6b6a0127eec1894119868b135287ef45de3bcca68c655c84cbe55f9fc/model2vec_rs-0.6.0-cp310-abi3-win_amd64.whl", hash = "sha256:506bfa9a8b60583f8632b08f5cf793a5dd89c4afc0ddb01e2f16f9f3761136b9", size = 3160865, upload-time = "2026-12-04T09:15:47.168Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/fa/48600b2f7dba7c8e30d31ef2edb932dac4cec83114cb588b5e9ad0948773/model2vec_rs-0.6.0-cp310-abi3-win_arm64.whl", hash = "sha256:d3a61e70abbfbfa01c9032f6db6e82498a329696ca4a631f8f78fb22c5819de8", size = 3009568, upload-time = "2026-12-04T09:15:48.415Z" },
 ]
 
 [[package]]
@@ -3849,7 +3856,7 @@ wheels = [
 name = "semble"
 source = { editable = "." }
 dependencies = [
-    { name = "model2vec" },
+    { name = "model2vec", extra = ["sparse"] },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -3890,7 +3897,7 @@ requires-dist = [
     { name = "einops", marker = "extra == 'benchmark'", specifier = ">=0.8.2" },
     { name = "matplotlib", marker = "extra == 'benchmark'", specifier = ">=3.7" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0,<3.0" },
-    { name = "model2vec", specifier = ">=0.11.0,<0.12.0" },
+    { name = "model2vec", extras = ["sparse"], specifier = ">=0.12.0,<0.13.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "numpy", specifier = ">=1.24.0" },
     { name = "numpy", marker = "extra == 'benchmark'", specifier = ">=1.24.0" },

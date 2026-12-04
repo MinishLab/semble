@@ -2,11 +2,10 @@ import numpy as np
 import numpy.typing as npt
 from model2vec import StaticModel
 
-from semble.index.bm25 import BM25
 from semble.index.dense import SelectableBasicBackend
 from semble.index.sparse import selector_to_mask
+from semble.index.sparse_index import SparseIndex
 from semble.ranking import apply_query_boost, boost_multi_chunk_files, rerank_topk, resolve_alpha
-from semble.tokens import tokenize
 from semble.types import Chunk, SearchResult
 
 _RRF_K = 60
@@ -44,19 +43,16 @@ def _sort_top_k(arr: npt.NDArray, top_k: int) -> npt.NDArray[np.int_]:
     return partitioned[np.argsort(neg_arr[partitioned])]
 
 
-def _search_bm25(
+def _search_sparse(
     query: str,
-    bm25_index: BM25,
+    sparse_index: SparseIndex,
     chunks: list[Chunk],
     top_k: int,
     selector: npt.NDArray[np.int_] | None,
 ) -> list[SearchResult]:
-    """Return chunks ranked by BM25 score, excluding zero-score results."""
-    tokens = tokenize(query)
-    if not tokens:
-        return []
+    """Return chunks ranked by sparse score, excluding zero-score results."""
     mask = selector_to_mask(selector, len(chunks))
-    scores: npt.NDArray[np.float32] = bm25_index.get_scores(tokens, weight_mask=mask)
+    scores: npt.NDArray[np.float32] = sparse_index.get_scores(query, weight_mask=mask)
     indices = _sort_top_k(scores, top_k)
 
     # Exclude chunks with zero score, no query tokens matched.
@@ -67,14 +63,14 @@ def search(
     query: str,
     model: StaticModel,
     semantic_index: SelectableBasicBackend,
-    bm25_index: BM25,
+    sparse_index: SparseIndex,
     chunks: list[Chunk],
     top_k: int,
     alpha: float | None = None,
     selector: npt.NDArray[np.int_] | None = None,
     rerank: bool = True,
 ) -> list[SearchResult]:
-    """Hybrid search: alpha-weighted combination of semantic and BM25 scores.
+    """Hybrid search: alpha-weighted combination of semantic and sparse scores.
 
     Both score sets are converted to RRF scores before combining, so alpha has
     a consistent meaning regardless of raw score magnitude.
@@ -82,10 +78,10 @@ def search(
     :param query: Search query string.
     :param model: Embedding model for semantic search.
     :param semantic_index: Pre-built semantic (vector) index.
-    :param bm25_index: Pre-built BM25 index.
-    :param chunks: All indexed chunks (parallel to BM25 index).
+    :param sparse_index: Pre-built sparse index.
+    :param chunks: All indexed chunks (parallel to sparse index).
     :param top_k: Number of results to return.
-    :param alpha: Weight for semantic score (1-alpha goes to BM25). None = auto-detect based on query type.
+    :param alpha: Weight for semantic score (1-alpha goes to sparse). None = auto-detect based on query type.
     :param selector: Optional array of chunk indices to filter results by.
     :param rerank: Whether to perform code-tuned reranking. On by default for code search, off for docs search.
     :return: List of search results sorted by combined score descending.
@@ -93,25 +89,25 @@ def search(
     alpha_weight = resolve_alpha(query, alpha)
 
     # Over-fetch candidates so the merged pool is large enough after union and re-ranking.
-    candidate_count = top_k * 5
+    candidate_count = top_k * 10
 
     semantic = _search_semantic(query, model, semantic_index, chunks, candidate_count, selector)
     semantic_scores: dict[Chunk, float] = {result.chunk: result.score for result in semantic}
-    bm25_scores = {
-        result.chunk: result.score for result in _search_bm25(query, bm25_index, chunks, candidate_count, selector)
+    sparse_scores = {
+        result.chunk: result.score for result in _search_sparse(query, sparse_index, chunks, candidate_count, selector)
     }
 
     normalized_semantic = _rrf_scores(semantic_scores)
-    normalized_bm25 = _rrf_scores(bm25_scores)
+    normalized_sparse = _rrf_scores(sparse_scores)
 
     # Sort by start line to counteract randomness introduced by hashing.
     all_candidates = sorted(
-        {*normalized_semantic, *normalized_bm25},
+        {*normalized_semantic, *normalized_sparse},
         key=lambda c: c.start_line,
     )
     combined_scores: dict[Chunk, float] = {
         chunk: alpha_weight * normalized_semantic.get(chunk, 0.0)
-        + (1.0 - alpha_weight) * normalized_bm25.get(chunk, 0.0)
+        + (1.0 - alpha_weight) * normalized_sparse.get(chunk, 0.0)
         for chunk in all_candidates
     }
 
