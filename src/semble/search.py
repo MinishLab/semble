@@ -89,7 +89,7 @@ def search(
     alpha_weight = resolve_alpha(query, alpha)
 
     # Over-fetch candidates so the merged pool is large enough after union and re-ranking.
-    candidate_count = top_k * 10
+    candidate_count = top_k * 5
 
     semantic = _search_semantic(query, model, semantic_index, chunks, candidate_count, selector)
     semantic_scores: dict[Chunk, float] = {result.chunk: result.score for result in semantic}
