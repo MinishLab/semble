@@ -9,6 +9,7 @@ from semble.types import Chunk, SearchResult
 _GIT_URL_SCHEMES = ("https://", "http://", "ssh://", "git://", "git+ssh://", "file://")
 _SCP_GIT_URL_RE = re.compile(r"^[\w.-]+@[\w.-]+:(?!/)")
 DEFAULT_MODEL_NAME = "minishlab/blink-code-16M-int8"
+DEFAULT_SPARSE_MODEL_NAME = "minishlab/shimmer"
 
 
 def is_git_url(path: str) -> bool:
@@ -67,3 +68,8 @@ def format_results(
 def resolve_model_name() -> str:
     """Resolve a model name to a configurable."""
     return os.environ.get("SEMBLE_MODEL_NAME", DEFAULT_MODEL_NAME)
+
+
+def resolve_sparse_model_name() -> str:
+    """Resolve the sparse model name to a configurable."""
+    return os.environ.get("SEMBLE_SPARSE_MODEL_NAME", DEFAULT_SPARSE_MODEL_NAME)

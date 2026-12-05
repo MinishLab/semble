@@ -21,6 +21,7 @@ from semble.cache import (
 from semble.chunking.chunking import _DESIRED_CHUNK_LENGTH_CHARS
 from semble.index.types import CACHE_FORMAT_VERSION
 from semble.types import ContentType
+from semble.utils import DEFAULT_SPARSE_MODEL_NAME
 
 
 def test_find_index_from_cache_folder_local_path(tmp_path: Path) -> None:
@@ -132,12 +133,13 @@ def _write_metadata(
 ) -> None:
     path.mkdir(parents=True, exist_ok=True)
     (path / "chunks.json").write_text("[]")
-    (path / "bm25_index").write_text("")
+    (path / "sparse_index").write_text("")
     (path / "semantic_index").write_text("")
     (path / "metadata.json").write_text(
         json.dumps(
             {
                 "model_path": model_path,
+                "sparse_model_path": DEFAULT_SPARSE_MODEL_NAME,
                 "content_type": content_type,
                 "time": write_time,
                 "files": {file_path: {} for file_path in file_paths or []},
@@ -192,7 +194,7 @@ def test_get_validated_cache_reads_utf8_metadata_with_non_ascii_file_paths(tmp_p
     index_path = tmp_path / "index"
     index_path.mkdir(parents=True)
     (index_path / "chunks.json").write_text("[]")
-    (index_path / "bm25_index").write_text("")
+    (index_path / "sparse_index").write_text("")
     (index_path / "semantic_index").write_text("")
 
     non_ascii_path = "docs\\测试检查清单.md"
@@ -203,6 +205,7 @@ def test_get_validated_cache_reads_utf8_metadata_with_non_ascii_file_paths(tmp_p
         json.dumps(
             {
                 "model_path": "my/model",
+                "sparse_model_path": DEFAULT_SPARSE_MODEL_NAME,
                 "content_type": ["docs"],
                 "time": 0.0,
                 "files": {non_ascii_path: {}},
@@ -256,7 +259,7 @@ def test_get_validated_cache_legacy_metadata_returns_none(tmp_path: Path) -> Non
     index_path = tmp_path / "index"
     index_path.mkdir(parents=True)
     (index_path / "chunks.json").write_text("[]")
-    (index_path / "bm25_index").write_text("")
+    (index_path / "sparse_index").write_text("")
     (index_path / "semantic_index").write_text("")
     (index_path / "metadata.json").write_text(json.dumps({"model_path": "my/model", "time": 0.0}))
     with patch("semble.cache.find_index_from_cache_folder", return_value=index_path):

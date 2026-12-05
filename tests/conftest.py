@@ -1,4 +1,6 @@
+import re
 import textwrap
+import zlib
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -6,6 +8,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import numpy.typing as npt
 import pytest
+from scipy.sparse import csr_matrix
 
 from semble.types import Chunk
 
@@ -87,4 +90,33 @@ def mock_model() -> MagicMock:
 
     model.encode.side_effect = _encode
     model.dim = _dim
+    return model
+
+
+class FakeSparseModel:
+    """Sparse model stand-in that weights hashed lowercase words by count, so tests need no download."""
+
+    dim = 4096
+
+    def encode_document(self, texts: list[str], **kwargs: Any) -> csr_matrix:
+        """Encode each text as counts of its hashed words."""
+        rows, cols = [], []
+        for row, text in enumerate(texts):
+            for word in re.findall(r"\w+", text.lower()):
+                rows.append(row)
+                cols.append(zlib.crc32(word.encode()) % self.dim)
+        matrix = csr_matrix((np.ones(len(rows), dtype=np.float32), (rows, cols)), shape=(len(texts), self.dim))
+        matrix.sum_duplicates()
+        return matrix
+
+    def encode_query(self, text: str, **kwargs: Any) -> csr_matrix:
+        """Encode a query like a document."""
+        return self.encode_document([text])
+
+
+@pytest.fixture(autouse=True)
+def fake_sparse_model(monkeypatch: pytest.MonkeyPatch) -> FakeSparseModel:
+    """Replace the sparse model in every test."""
+    model = FakeSparseModel()
+    monkeypatch.setattr("semble.index.sparse_index.load_sparse_model", lambda: model)
     return model

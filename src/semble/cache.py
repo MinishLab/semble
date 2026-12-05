@@ -10,13 +10,13 @@ from typing import TYPE_CHECKING
 import orjson
 
 from semble.chunking.chunking import _DESIRED_CHUNK_LENGTH_CHARS
-from semble.index.bm25 import BM25
 from semble.index.dense import SelectableBasicBackend
 from semble.index.file_walker import walk_files
 from semble.index.files import FileStatus, get_extensions, get_file_status
+from semble.index.sparse_index import SparseIndex
 from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, PersistencePath, PreviousIndex, make_chunk_id
 from semble.types import Chunk, ContentType
-from semble.utils import is_git_url, resolve_model_name
+from semble.utils import is_git_url, resolve_model_name, resolve_sparse_model_name
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +104,11 @@ def _metadata_matches(metadata: dict, model_path: str, content: Sequence[Content
         chunk_size_ok = metadata.get("chunk_size") == _DESIRED_CHUNK_LENGTH_CHARS
         version_ok = metadata.get("cache_version") == CACHE_FORMAT_VERSION
         return (
-            metadata["model_path"] == model_path and set(content_type) == set(content) and chunk_size_ok and version_ok
+            metadata["model_path"] == model_path
+            and metadata.get("sparse_model_path") == resolve_sparse_model_name()
+            and set(content_type) == set(content)
+            and chunk_size_ok
+            and version_ok
         )
     except (KeyError, ValueError):
         return False
@@ -188,9 +192,9 @@ def load_previous_for_incremental(
         chunks = [Chunk.from_dict(item) for item in orjson.loads(persistence_path.chunks.read_bytes())]
 
         vectors = SelectableBasicBackend.load(persistence_path.semantic_index).vectors
-        bm25_index = BM25.load(persistence_path.bm25_index)
+        sparse_index = SparseIndex.load(persistence_path.sparse_index)
         chunk_count = len(chunks)
-        if not (chunk_count == vectors.shape[0] == len(bm25_index.doc_order)):
+        if not (chunk_count == vectors.shape[0] == len(sparse_index.doc_order)):
             return None
         expected_ids: list[str] = []
         next_start = 0
@@ -201,10 +205,10 @@ def load_previous_for_incremental(
                 return None
             expected_ids.extend(make_chunk_id(indexed_path, slot) for slot in range(entry.count))
             next_start += entry.count
-        if next_start != chunk_count or bm25_index.doc_order != expected_ids:
+        if next_start != chunk_count or sparse_index.doc_order != expected_ids:
             return None
 
-        return PreviousIndex(chunks=chunks, vectors=vectors, manifest=manifest, bm25_index=bm25_index)
+        return PreviousIndex(chunks=chunks, vectors=vectors, manifest=manifest, sparse_index=sparse_index)
     except (OSError, orjson.JSONDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
         logger.debug("Unable to reuse incremental cache for %s", path, exc_info=True)
         return None

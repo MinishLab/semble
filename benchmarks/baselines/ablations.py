@@ -20,14 +20,14 @@ from semble import SembleIndex
 from semble.utils import DEFAULT_MODEL_NAME
 
 # alpha=None  → raw mode, input depends on query
-# alpha=0.0   → hybrid pipeline, BM25-only input
+# alpha=0.0   → hybrid pipeline, sparse-only input
 # alpha=1.0   → hybrid pipeline, semantic-only input
 _MODE_PARAMS: dict[str, tuple[float | None, bool]] = {
-    "semble-bm25": (0.0, True),
+    "semble-sparse": (0.0, True),
     "semble-semantic": (1.0, True),
     "semble-auto": (None, True),
     "semble-balanced": (0.5, True),
-    "unranked-bm25": (0.0, False),
+    "unranked-sparse": (0.0, False),
     "unranked-semantic": (1.0, False),
     "unranked-auto": (None, False),
     "unranked-balanced": (0.5, False),

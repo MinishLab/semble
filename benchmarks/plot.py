@@ -70,10 +70,10 @@ _METHODS: list[_Method] = [
         "params_m": 16,
     },
     {
-        "name": "BM25",
-        "ndcg10": 0.673,
-        "index_ms": 46.6,  # standalone BM25 build time, not shared with semble's dense index
-        "query_p50_ms": 0.17,  # standalone bm25_index.get_scores() + top-k sort, not hybrid search()
+        "name": "Shimmer",
+        "ndcg10": 0.731,
+        "index_ms": 31.3,  # standalone sparse index build time, not shared with semble's dense index
+        "query_p50_ms": 0.05,  # standalone sparse_index.get_scores() + top-k sort, not hybrid search()
         "color": "#3a9e7e",
         "params_m": 0,
     },
@@ -103,9 +103,9 @@ _METHODS: list[_Method] = [
     },
     {
         "name": "semble",
-        "ndcg10": 0.8503,
-        "index_ms": 154.7,
-        "query_p50_ms": 0.54,
+        "ndcg10": 0.8560,
+        "index_ms": 120.6,
+        "query_p50_ms": 0.63,
         "color": "#1a5fa8",
         "params_m": 16,
     },
@@ -116,11 +116,11 @@ _METHODS: list[_Method] = [
 _LABEL_GAP_POINTS = 3.0
 
 # Frontier methods per mode.
-# Cold: incumbent prior-art curve (ripgrep → BM25 → ColGREP → CodeRankEmbed); semble floats above it.
-# Warm: BM25 dominates ripgrep (faster and higher NDCG), so incumbent curve is BM25 → CodeRankEmbed.
+# Cold: incumbent prior-art curve (ripgrep → Shimmer → ColGREP → CodeRankEmbed); semble floats above it.
+# Warm: Shimmer dominates ripgrep (faster and higher NDCG), so incumbent curve is Shimmer → CodeRankEmbed.
 _FRONTIER_NAMES: dict[str, set[str]] = {
-    "cold": {"ripgrep", "BM25", "ColGREP", "CodeRankEmbed"},
-    "warm": {"BM25", "CodeRankEmbed"},
+    "cold": {"ripgrep", "Shimmer", "ColGREP", "CodeRankEmbed"},
+    "warm": {"Shimmer", "CodeRankEmbed"},
 }
 
 

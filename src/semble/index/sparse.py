@@ -15,8 +15,8 @@ def selector_to_mask(selector: npt.NDArray[np.int_] | None, size: int) -> npt.ND
     return mask
 
 
-def enrich_for_bm25(chunk: Chunk) -> str:
-    """Append file path components to BM25 content to boost path-based queries.
+def enrich_for_sparse(chunk: Chunk) -> str:
+    """Append file path components to sparse content to boost path-based queries.
 
     Assumes ``chunk.file_path`` is already repo-relative (set by ``create_index_from_path``)
     so machine-specific directory components are never indexed.
@@ -25,5 +25,5 @@ def enrich_for_bm25(chunk: Chunk) -> str:
     stem = path.stem
     dir_parts = [part for part in path.parent.parts if part not in (".", "/")]
     dir_text = " ".join(dir_parts[-3:])  # Last 3 directory components
-    # Repeat the stem twice to up-weight file-path matches in BM25.
-    return f"{chunk.content} {stem} {stem} {dir_text}"
+    # Repeat the stem to up-weight file-path matches in sparse retrieval.
+    return f"{chunk.content} {stem} {stem} {stem} {dir_text}"

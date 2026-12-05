@@ -12,12 +12,11 @@ from sentence_transformers import SentenceTransformer
 from benchmarks.data import RepoSpec, Task, available_repo_specs, load_tasks, save_results
 from benchmarks.tools import run_colgrep_files, run_ripgrep_count
 from semble import SembleIndex
-from semble.index.bm25 import BM25
 from semble.index.create import create_index_from_path
 from semble.index.dense import load_model
-from semble.index.sparse import enrich_for_bm25
+from semble.index.sparse import enrich_for_sparse
+from semble.index.sparse_index import SparseIndex
 from semble.index.types import make_chunk_id
-from semble.tokens import tokenize
 from semble.types import ContentType
 from semble.utils import DEFAULT_MODEL_NAME
 
@@ -115,14 +114,14 @@ def _bench_coderankembed(
 ) -> tuple[float, tuple[float, ...]]:
     """Index a repo with CodeRankEmbed via semble and measure query latency; return (index_ms, latencies_ms)."""
     started = time.perf_counter()
-    bm25_index, semantic_index, chunks, _manifest = create_index_from_path(
+    sparse_index, semantic_index, chunks, _manifest = create_index_from_path(
         spec.benchmark_dir,
         model=model,  # type: ignore[arg-type]
         content=(ContentType.CODE,),  # type: ignore[arg-type]
     )
     index = SembleIndex(
         model=model,  # type: ignore[arg-type]
-        bm25_index=bm25_index,
+        sparse_index=sparse_index,
         semantic_index=semantic_index,
         chunks=chunks,
         model_path=_CRE_MODEL_NAME,
@@ -152,15 +151,15 @@ def _bench_semble(spec: RepoSpec, tasks: list[Task]) -> tuple[float, SembleIndex
     return index_ms, index, tuple(latencies)
 
 
-def _bench_bm25(index: SembleIndex, tasks: list[Task]) -> tuple[float, tuple[float, ...]]:
-    """Build a standalone BM25 index from already-chunked content and measure query latency.
+def _bench_sparse(index: SembleIndex, tasks: list[Task]) -> tuple[float, tuple[float, ...]]:
+    """Build a standalone sparse index from already-chunked content and measure query latency.
 
-    Reuses semble's chunks (no re-parsing) but times only the BM25-specific work — building a
+    Reuses semble's chunks (no re-parsing) but times only the sparse-specific work — building a
     combined semble index also pays for dense embedding, which dominates and would make this
-    number meaningless as a "BM25 index time".
+    number meaningless as a "sparse index time".
     """
     started = time.perf_counter()
-    bm25_index = BM25.empty()
+    sparse_index = SparseIndex.empty()
     doc_ids: list[str] = []
     slot = 0
     prev_path = None
@@ -168,18 +167,17 @@ def _bench_bm25(index: SembleIndex, tasks: list[Task]) -> tuple[float, tuple[flo
         slot = slot + 1 if chunk.file_path == prev_path else 0
         prev_path = chunk.file_path
         chunk_id = make_chunk_id(chunk.file_path, slot)
-        bm25_index.add_document(chunk_id, tokenize(enrich_for_bm25(chunk)))
+        sparse_index.add_document(chunk_id, enrich_for_sparse(chunk))
         doc_ids.append(chunk_id)
-    bm25_index.set_doc_order(doc_ids)
+    sparse_index.set_doc_order(doc_ids)
     index_ms = (time.perf_counter() - started) * 1000
 
-    # Query bm25_index directly — index.search(alpha=0.0) still runs dense encoding and reranking.
+    # Query sparse_index directly — index.search(alpha=0.0) still runs dense encoding and reranking.
     latencies: list[float] = []
     for task in tasks:
         for _ in range(5):
             started = time.perf_counter()
-            tokens = tokenize(task.query)
-            scores = bm25_index.get_scores(tokens)
+            scores = sparse_index.get_scores(task.query)
             if scores.size:
                 k = min(_TOP_K, scores.size)
                 partitioned = np.argpartition(-scores, kth=k - 1)[:k]
@@ -252,15 +250,15 @@ def _bench_ripgrep(spec: RepoSpec, tasks: list[Task]) -> tuple[float, tuple[floa
     return 0.0, tuple(latencies)
 
 
-# Tools benched by dispatching on the name; semble, bm25, coderankembed and ripgrep are special-cased in _run_tool
+# Tools benched by dispatching on the name; semble, sparse, coderankembed and ripgrep are special-cased in _run_tool
 # because they need an extra argument (a model, semble's index) or return no index time.
 _TOOL_BENCHES: dict[str, Callable[[RepoSpec, list[Task]], tuple[float, tuple[float, ...]] | None]] = {
     "colgrep": _bench_colgrep,
     "zvec-grep": _bench_zvecgrep,
 }
 
-# Benchmark order: semble first (bm25 reuses its chunks), then the indexed baselines, then ripgrep.
-_ALL_TOOLS: tuple[str, ...] = ("semble", "bm25", "coderankembed", "colgrep", "zvec-grep", "ripgrep")
+# Benchmark order: semble first (sparse reuses its chunks), then the indexed baselines, then ripgrep.
+_ALL_TOOLS: tuple[str, ...] = ("semble", "sparse", "coderankembed", "colgrep", "zvec-grep", "ripgrep")
 
 
 def _run_tool(
@@ -270,13 +268,13 @@ def _run_tool(
     semble_index: "SembleIndex | None",
     cre_model: "_AsymmetricWrapper | None",
 ) -> tuple[tuple[float | None, tuple[float, ...]] | None, "SembleIndex | None"]:
-    """Benchmark one tool on one repo; return ((index_ms, latencies_ms) or None, semble's index for bm25 to reuse)."""
+    """Benchmark one tool on one repo; return ((index_ms, latencies_ms) or None, semble's index for sparse to reuse)."""
     if tool == "semble":
         index_ms, semble_index, latencies_ms = _bench_semble(spec, tasks)
         return (index_ms, latencies_ms), semble_index
-    if tool == "bm25":
+    if tool == "sparse":
         assert semble_index is not None
-        return _bench_bm25(semble_index, tasks), semble_index
+        return _bench_sparse(semble_index, tasks), semble_index
     if tool == "coderankembed":
         assert cre_model is not None
         return _bench_coderankembed(spec, tasks, cre_model), semble_index
@@ -316,14 +314,14 @@ def main() -> None:
         default=list(_ALL_TOOLS),
         choices=list(_ALL_TOOLS),
         metavar="TOOL",
-        help=f"Tools to benchmark (default: all). Choices: {', '.join(_ALL_TOOLS)}. bm25 reuses semble's chunks, "
+        help=f"Tools to benchmark (default: all). Choices: {', '.join(_ALL_TOOLS)}. sparse reuses semble's chunks, "
         "so selecting it also runs semble.",
     )
     parser.add_argument("--repo", action="append", help="Limit to these repos (repeatable); default: all 19.")
     args = parser.parse_args()
 
     tools = [tool for tool in _ALL_TOOLS if tool in args.tools]
-    if "bm25" in tools and "semble" not in tools:
+    if "sparse" in tools and "semble" not in tools:
         tools.insert(0, "semble")
     repos = [r for r in _REPOS if r in args.repo] if args.repo else list(_REPOS)
 
@@ -331,7 +329,7 @@ def main() -> None:
     all_tasks = load_tasks(repo_specs=specs)
     repo_tasks: dict[str, list[Task]] = {repo: [t for t in all_tasks if t.repo == repo] for repo in repos}
 
-    if {"semble", "bm25"} & set(tools):
+    if {"semble", "sparse"} & set(tools):
         print("Loading semble model...", file=sys.stderr)
         started = time.perf_counter()
         load_model(DEFAULT_MODEL_NAME)  # warms semble's internal model cache so repo #1 isn't penalized
