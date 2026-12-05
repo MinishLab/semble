@@ -71,7 +71,7 @@ _METHODS: list[_Method] = [
     },
     {
         "name": "Shimmer",
-        "ndcg10": 0.730,
+        "ndcg10": 0.731,
         "index_ms": 31.3,  # standalone sparse index build time, not shared with semble's dense index
         "query_p50_ms": 0.05,  # standalone sparse_index.get_scores() + top-k sort, not hybrid search()
         "color": "#3a9e7e",

@@ -1883,7 +1883,7 @@ wheels = [
 
 [[package]]
 name = "model2vec"
-version = "0.12.0"
+version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -1896,9 +1896,9 @@ dependencies = [
     { name = "tokenizers" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ce/ec/5b9da7ff734bf434c7b0faba0b890e3a29d279552e670c46b61d29345789/model2vec-0.12.0.tar.gz", hash = "sha256:a84a521a07a293106d04f105a23a79bac7226404af72da1b4cfae1726e5d00cc", size = 4541948, upload-time = "2026-12-04T13:58:10.572Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/04/783faf782ec80edf75f770f824569c45d658a8a16c72d5beddedf3b2ea97/model2vec-0.12.1.tar.gz", hash = "sha256:89795fb4e56f764289235452c442d9f6f5fbc0df9f6acd3a8cddadf0c0a2939f", size = 4541749, upload-time = "2026-12-05T12:13:35.349Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/84/9f9abecf90289800ae1c944eea28737d9e4f49ad944d1000c27df145dcbe/model2vec-0.12.0-py3-none-any.whl", hash = "sha256:63bb00ce7cdd298527dba63f72100938d96cfd125bc5d2b173409d60a4bb1daf", size = 101076, upload-time = "2026-12-04T13:58:09.026Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/dd/2c4f7b0dacff8e079a3c2658ee718611737719f5dd83cc16fa93079fdb36/model2vec-0.12.1-py3-none-any.whl", hash = "sha256:c33277bfd5f3ff1ef15ca218b0c9a63748b56abf883b2765aa75f26b6be417e4", size = 100748, upload-time = "2026-12-05T12:13:34.125Z" },
 ]
 
 [package.optional-dependencies]
@@ -3897,7 +3897,7 @@ requires-dist = [
     { name = "einops", marker = "extra == 'benchmark'", specifier = ">=0.8.2" },
     { name = "matplotlib", marker = "extra == 'benchmark'", specifier = ">=3.7" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0,<3.0" },
-    { name = "model2vec", extras = ["sparse"], specifier = ">=0.12.0,<0.13.0" },
+    { name = "model2vec", extras = ["sparse"], specifier = ">=0.12.1,<0.13.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "numpy", specifier = ">=1.24.0" },
     { name = "numpy", marker = "extra == 'benchmark'", specifier = ">=1.24.0" },
