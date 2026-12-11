@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import sys
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 from importlib.resources import files
 from pathlib import Path
 from typing import Callable, NoReturn, Sequence, TypeVar
@@ -12,7 +13,9 @@ import questionary
 from semble.installer.agents import (
     AGENTS,
     INSTRUCTIONS,
+    SEMBLE_END,
     SEMBLE_PIN,
+    SEMBLE_START,
     SKILL_POINTER,
     AgentTarget,
     IntegrationType,
@@ -77,13 +80,20 @@ def _apply_mcp(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     return merge_mcp(agent) if mode == "install" else remove_mcp(agent)
 
 
-def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
-    """Apply or remove the instructions block integration for one agent."""
+def _apply_instructions(agent: AgentTarget, mode: Mode, with_mcp: bool = True) -> WriteResult | None:
+    """Apply or remove the instructions block integration for one agent; without MCP the block covers the CLI only."""
     path = agent.instructions_path
     if path is None:
         return None
-    action = replace_or_append_marked(path, INSTRUCTIONS) if mode == "install" else remove_marked(path)
-    return WriteResult(path, action)
+    if mode == "uninstall":
+        return WriteResult(path, remove_marked(path))
+    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if with_mcp else _cli_instructions()))
+
+
+def _cli_instructions() -> str:
+    """Return the instructions block for agents without the MCP server: the skill's CLI guide between markers."""
+    body = _bundled("skill.md").split("---\n", 2)[2].lstrip()
+    return f"{SEMBLE_START}\n## Semble Code Search\n\n{body}{SEMBLE_END}\n"
 
 
 def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult:
@@ -268,6 +278,14 @@ def run(
         chosen_integrations = _checkbox(
             f"Select integrations to {'enable' if install else 'remove'}:", integ_items
         ) or _exit("Nothing selected. Exiting.")
+
+    if not any(i.id is IntegrationType.MCP for i in chosen_integrations):
+        chosen_integrations = [
+            replace(i, apply=partial(_apply_instructions, with_mcp=False))
+            if i.id is IntegrationType.INSTRUCTIONS
+            else i
+            for i in chosen_integrations
+        ]
 
     _print_plan(chosen_agents, chosen_integrations)
 

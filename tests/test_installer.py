@@ -39,6 +39,7 @@ from semble.installer.installer import (
     _apply_skill,
     _apply_subagent,
     _checkbox,
+    _cli_instructions,
     _print_plan,
     merge_mcp,
     remove_mcp,
@@ -426,7 +427,17 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     both = [IntegrationType.INSTRUCTIONS, IntegrationType.SKILL]
     run("install", agent_ids=["claude"], integration_ids=both, yes=True)
     assert claude_agent.skill_path.exists()
-    assert claude_agent.instructions_path.read_text(encoding="utf-8") == INSTRUCTIONS
+    assert claude_agent.instructions_path.read_text(encoding="utf-8") == _cli_instructions()
+
+
+@pytest.mark.parametrize("with_mcp", [True, False])
+def test_run_instructions_match_mcp_selection(run_setup, claude_agent, with_mcp):
+    """The instructions block only mentions the MCP server when the MCP integration is installed too."""
+    types = [IntegrationType.MCP, IntegrationType.INSTRUCTIONS] if with_mcp else [IntegrationType.INSTRUCTIONS]
+    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
+    text = claude_agent.instructions_path.read_text(encoding="utf-8")
+    assert ("MCP server" in text) is with_mcp
+    assert 'semble search "' in text and SEMBLE_PIN in text and '"semble[mcp]"' not in text
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)
