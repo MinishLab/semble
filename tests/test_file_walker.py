@@ -211,3 +211,18 @@ def test_walk_files_honours_git_info_exclude(tmp_path: Path, layout: str) -> Non
     found = {p.relative_to(root).as_posix() for p in walk_files(root, [".py"])}
     expected = {"src/a.py"} if layout != "no_git" else {"src/a.py", "worktrees/copy/src/a.py"}
     assert found == expected
+
+
+@pytest.mark.parametrize(("cwd", "expected"), [(".", {"src/a.py"}), ("pkg", {"src/a.py", "deps/lib.py"})])
+def test_walk_files_honours_ignore_files_between_cwd_and_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cwd: str, expected: set[str]
+) -> None:
+    """Searching a subdirectory applies ignore files from the current directory down, but none above it."""
+    root = tmp_path.resolve()
+    _touch(root / ".gitignore", "pkg/deps/\n")
+    _touch(root / "pkg" / "src" / "a.py")
+    _touch(root / "pkg" / "deps" / "lib.py")
+    monkeypatch.chdir(root / cwd)
+
+    found = {p.relative_to(root / "pkg").as_posix() for p in walk_files(root / "pkg", [".py"])}
+    assert found == expected

@@ -70,7 +70,8 @@ def walk_files(root: Path, extensions: Sequence[str], ignore: Sequence[str] | No
 
     Directories matching DEFAULT_IGNORED_DIRS plus any names in ignore are always
     skipped. If the root contains a .gitignore, its patterns are also honoured, as are
-    the root repository's .git/info/exclude patterns.
+    the root repository's .git/info/exclude patterns. When root is below the current
+    directory, ignore files between the current directory and root apply as well.
 
     :param root: Root directory to walk.
     :param extensions: List of file extensions to match.
@@ -85,6 +86,10 @@ def walk_files(root: Path, extensions: Sequence[str], ignore: Sequence[str] | No
     exclude_spec = _load_git_info_exclude(root)
     if exclude_spec is not None:
         specs.append(IgnoreSpec(base=root, spec=exclude_spec))
+    cwd = Path.cwd().resolve()
+    for directory in reversed(root.parents):
+        if directory.is_relative_to(cwd) and (spec := _load_ignore_for_dir(directory)) is not None:
+            specs.append(IgnoreSpec(base=directory, spec=spec))
     yield from _walk(root, specs, extensions_set)
 
 
