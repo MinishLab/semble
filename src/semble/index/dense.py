@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from functools import cache
 from pathlib import Path
 
@@ -15,6 +16,12 @@ from vicinity.utils import normalize
 
 from semble.types import Chunk
 from semble.utils import resolve_model_name
+
+_MODEL_LOAD_TIMEOUT_SECONDS = 300
+_DOWNLOAD_ADVICE = (
+    "This is a one-time download that is cached afterwards. Check your network access to the Hub, or set "
+    "SEMBLE_MODEL_NAME to a local path."
+)
 
 
 def _drop_unauthenticated_warning(record: logging.LogRecord) -> bool:
@@ -35,9 +42,7 @@ def _load_cached(model_path: str) -> StaticModel:
             return StaticModel.from_pretrained(model_path, force_download=True)
     except LocalEntryNotFoundError as e:
         raise RuntimeError(
-            f"Could not download model '{model_path}' from the Hugging Face Hub (huggingface.co). This is a "
-            "one-time download that is cached afterwards. Check your network access to the Hub, or set "
-            "SEMBLE_MODEL_NAME to a local path."
+            f"Could not download model '{model_path}' from the Hugging Face Hub (huggingface.co). {_DOWNLOAD_ADVICE}"
         ) from e
 
 
@@ -45,8 +50,26 @@ def load_model(model_path: str | None = None) -> tuple[StaticModel, str]:
     """Return the current model, loading the default if none was provided."""
     if model_path is None:
         model_path = resolve_model_name()
-    model = _load_cached(model_path)
-    return model, model_path
+    # The Hub's first request has no timeout, so a silent network would hang forever; wait on a daemon thread instead.
+    outcome: list[StaticModel | Exception] = []
+
+    def _load() -> None:
+        try:
+            outcome.append(_load_cached(model_path))
+        except Exception as e:
+            outcome.append(e)
+
+    thread = threading.Thread(target=_load, daemon=True)
+    thread.start()
+    thread.join(_MODEL_LOAD_TIMEOUT_SECONDS)
+    if not outcome:
+        raise RuntimeError(
+            f"Timed out after {_MODEL_LOAD_TIMEOUT_SECONDS}s loading model '{model_path}' from the Hugging Face Hub "
+            f"(huggingface.co). {_DOWNLOAD_ADVICE}"
+        )
+    if isinstance(outcome[0], Exception):
+        raise outcome[0]
+    return outcome[0], model_path
 
 
 def embed_chunks(model: StaticModel, chunks: list[Chunk]) -> npt.NDArray[np.float32]:
