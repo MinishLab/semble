@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from semble.cache import get_validated_cache, save_index_to_cache
@@ -117,7 +118,7 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         try:
             index = await _get_index(repo, cache, selected_content)
         except ValueError as exc:
-            return str(exc)
+            raise ToolError(str(exc)) from exc
         results = index.search(query, top_k=top_k, max_snippet_lines=max_snippet_lines)
         if not results:
             return json.dumps({"error": "No results found."}, ensure_ascii=False)
@@ -157,7 +158,7 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         try:
             index = await _get_index(repo, cache, selected_content)
         except ValueError as exc:
-            return str(exc)
+            raise ToolError(str(exc)) from exc
         chunk = resolve_chunk(index.chunks, file_path, line)
         if chunk is None:
             return (
