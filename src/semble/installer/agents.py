@@ -122,7 +122,7 @@ The index is built on first run and cached automatically. If `semble` is not on 
 3. Make the edit. Do not re-search or grep for the same content.
 4. Set the MCP search tool's `content` field to `docs`, `config`, or `all` when searching beyond code.
 5. Optionally use semble's `find_related` tool with `file_path`, `line`, and the same `content` selection to discover similar code elsewhere.
-6. Use Grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
+6. Use a text search such as rg or grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
 {SEMBLE_END}
 """
 
