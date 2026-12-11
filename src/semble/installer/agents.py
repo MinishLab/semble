@@ -126,6 +126,33 @@ The index is built on first run and cached automatically. If `semble` is not on 
 {SEMBLE_END}
 """
 
+CLI_INSTRUCTIONS = f"""\
+{SEMBLE_START}
+## Semble Code Search
+
+Use the `semble` CLI to find where something is implemented, instead of using grep or find to discover files. After semble returns the file and line, navigate there directly and read that file. Do not grep for the same content again.
+
+```bash
+semble search "authentication flow" ./my-project --max-snippet-lines 10
+semble search "deployment guide" ./my-project --content docs
+semble search "database host port" ./my-project --content config
+semble find-related src/auth.py 42 ./my-project
+semble search "save model to disk" ./my-project --top-k 10
+```
+
+The index is built on first run and cached automatically. If `semble` is not on `$PATH`, use `uvx --from "{SEMBLE_PIN}" semble`.
+
+### Workflow
+
+1. Run `semble search` with a query describing what the code does or its name. `--max-snippet-lines 10` keeps results to the signature and first body lines, enough to confirm the location.
+2. Navigate directly to the top result's file and line. Read only the function or class at that location.
+3. Make the edit. Do not re-search or grep for the same content.
+4. Use `--content docs`, `--content config`, or `--content all` when searching beyond code.
+5. Optionally run `semble find-related <file> <line>` to discover similar code elsewhere.
+6. Use grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
+{SEMBLE_END}
+"""
+
 SKILL_POINTER = f"{SEMBLE_START}\nUse the `semble` skill for code search instead of Grep or Glob.\n{SEMBLE_END}\n"
 
 

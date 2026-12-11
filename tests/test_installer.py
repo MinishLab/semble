@@ -10,6 +10,7 @@ from semble.installer import run
 from semble.installer.agents import (
     _STDIO_SERVER_CONFIG,
     AGENTS,
+    CLI_INSTRUCTIONS,
     INSTRUCTIONS,
     SEMBLE_END,
     SEMBLE_PIN,
@@ -39,7 +40,6 @@ from semble.installer.installer import (
     _apply_skill,
     _apply_subagent,
     _checkbox,
-    _cli_instructions,
     _print_plan,
     merge_mcp,
     remove_mcp,
@@ -427,7 +427,7 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     both = [IntegrationType.INSTRUCTIONS, IntegrationType.SKILL]
     run("install", agent_ids=["claude"], integration_ids=both, yes=True)
     assert claude_agent.skill_path.exists()
-    assert claude_agent.instructions_path.read_text(encoding="utf-8") == _cli_instructions()
+    assert claude_agent.instructions_path.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
 @pytest.mark.parametrize("with_mcp", [True, False])
@@ -435,9 +435,8 @@ def test_run_instructions_match_mcp_selection(run_setup, claude_agent, with_mcp)
     """The instructions block only mentions the MCP server when the MCP integration is installed too."""
     types = [IntegrationType.MCP, IntegrationType.INSTRUCTIONS] if with_mcp else [IntegrationType.INSTRUCTIONS]
     run("install", agent_ids=["claude"], integration_ids=types, yes=True)
-    text = claude_agent.instructions_path.read_text(encoding="utf-8")
-    assert ("MCP server" in text) is with_mcp
-    assert 'semble search "' in text and SEMBLE_PIN in text and '"semble[mcp]"' not in text
+    expected = INSTRUCTIONS if with_mcp else CLI_INSTRUCTIONS
+    assert claude_agent.instructions_path.read_text(encoding="utf-8") == expected
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)
@@ -527,9 +526,10 @@ def test_mcp_configs_pin_version(config):
 
 
 def test_instructions_pin_version():
-    """The instructions block's CLI fallback line is pinned, not a bare uvx invocation."""
-    assert f'"{SEMBLE_PIN}"' in INSTRUCTIONS
-    assert '"semble[mcp]"' not in INSTRUCTIONS
+    """Both instructions blocks pin their CLI fallback line, not a bare uvx invocation."""
+    for text in (INSTRUCTIONS, CLI_INSTRUCTIONS):
+        assert f'"{SEMBLE_PIN}"' in text
+        assert '"semble[mcp]"' not in text
 
 
 def test_codex_mcp_block_pins_version():

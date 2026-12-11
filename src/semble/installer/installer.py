@@ -12,10 +12,9 @@ import questionary
 
 from semble.installer.agents import (
     AGENTS,
+    CLI_INSTRUCTIONS,
     INSTRUCTIONS,
-    SEMBLE_END,
     SEMBLE_PIN,
-    SEMBLE_START,
     SKILL_POINTER,
     AgentTarget,
     IntegrationType,
@@ -87,13 +86,7 @@ def _apply_instructions(agent: AgentTarget, mode: Mode, with_mcp: bool = True) -
         return None
     if mode == "uninstall":
         return WriteResult(path, remove_marked(path))
-    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if with_mcp else _cli_instructions()))
-
-
-def _cli_instructions() -> str:
-    """Return the instructions block for agents without the MCP server: the skill's CLI guide between markers."""
-    body = _bundled("skill.md").split("---\n", 2)[2].lstrip()
-    return f"{SEMBLE_START}\n## Semble Code Search\n\n{body}{SEMBLE_END}\n"
+    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if with_mcp else CLI_INSTRUCTIONS))
 
 
 def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult:
