@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import sys
 from contextlib import suppress
-from dataclasses import dataclass, replace
-from functools import partial
+from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 from typing import Callable, NoReturn, Sequence, TypeVar
@@ -221,11 +220,15 @@ def _print_plan(agents: list[AgentTarget], integrations: list[_Integration]) -> 
 
 def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integration]) -> None:
     """Execute install or uninstall for all chosen agents and integrations, printing results."""
+    with_mcp = any(i.id is IntegrationType.MCP for i in integrations)
     print()
     for agent in agents:
         print(f"  {_BOLD}{agent.display_name}{_RESET}")
         for integ in integrations:
-            result = integ.apply(agent, mode)
+            if integ.id is IntegrationType.INSTRUCTIONS:
+                result = _apply_instructions(agent, mode, with_mcp)
+            else:
+                result = integ.apply(agent, mode)
             if result is None:
                 print(f"    {_DIM}– {integ.id.value}: not supported{_RESET}")
                 continue
@@ -271,14 +274,6 @@ def run(
         chosen_integrations = _checkbox(
             f"Select integrations to {'enable' if install else 'remove'}:", integ_items
         ) or _exit("Nothing selected. Exiting.")
-
-    if not any(i.id is IntegrationType.MCP for i in chosen_integrations):
-        chosen_integrations = [
-            replace(i, apply=partial(_apply_instructions, with_mcp=False))
-            if i.id is IntegrationType.INSTRUCTIONS
-            else i
-            for i in chosen_integrations
-        ]
 
     _print_plan(chosen_agents, chosen_integrations)
 

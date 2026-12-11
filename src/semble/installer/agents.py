@@ -91,6 +91,18 @@ _ZED_SERVER_CONFIG: dict[str, object] = {  # Zed: command/args only, no "source"
     "args": ["--from", SEMBLE_PIN, "semble"],
 }
 
+_CLI_EXAMPLES = f"""\
+```bash
+semble search "authentication flow" ./my-project --max-snippet-lines 10
+semble search "deployment guide" ./my-project --content docs
+semble search "database host port" ./my-project --content config
+semble find-related src/auth.py 42 ./my-project
+semble search "save model to disk" ./my-project --top-k 10
+```
+
+The index is built on first run and cached automatically. If `semble` is not on `$PATH`, use `uvx --from "{SEMBLE_PIN}" semble`.
+"""
+
 INSTRUCTIONS = f"""\
 {SEMBLE_START}
 ## Semble Code Search
@@ -105,16 +117,7 @@ Pass `content="docs"` to the MCP search tool for documentation and prose, `conte
 
 For CLI fallback or sub-agents without MCP access, use:
 
-```bash
-semble search "authentication flow" ./my-project --max-snippet-lines 10
-semble search "deployment guide" ./my-project --content docs
-semble search "database host port" ./my-project --content config
-semble find-related src/auth.py 42 ./my-project
-semble search "save model to disk" ./my-project --top-k 10
-```
-
-The index is built on first run and cached automatically. If `semble` is not on `$PATH`, use `uvx --from "{SEMBLE_PIN}" semble`.
-
+{_CLI_EXAMPLES}
 ### Workflow
 
 1. Call semble's `search` tool with a query describing what the code does or its name. The tool returns results with 10 lines of context each (function/class signature + first body lines, enough to confirm the location).
@@ -132,16 +135,7 @@ CLI_INSTRUCTIONS = f"""\
 
 Use the `semble` CLI to find where something is implemented, instead of using grep or find to discover files. After semble returns the file and line, navigate there directly and read that file. Do not grep for the same content again.
 
-```bash
-semble search "authentication flow" ./my-project --max-snippet-lines 10
-semble search "deployment guide" ./my-project --content docs
-semble search "database host port" ./my-project --content config
-semble find-related src/auth.py 42 ./my-project
-semble search "save model to disk" ./my-project --top-k 10
-```
-
-The index is built on first run and cached automatically. If `semble` is not on `$PATH`, use `uvx --from "{SEMBLE_PIN}" semble`.
-
+{_CLI_EXAMPLES}
 ### Workflow
 
 1. Run `semble search` with a query describing what the code does or its name. `--max-snippet-lines 10` keeps results to the signature and first body lines, enough to confirm the location.
