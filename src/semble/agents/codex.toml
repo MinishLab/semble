@@ -40,5 +40,5 @@ If `semble` is not on `$PATH`, use `uvx --from "semble[mcp]" semble` in its plac
 3. Navigate directly to the returned file and line. Do not re-search or grep for the same content.
 4. Optionally use `semble find-related` with a promising result's `file_path` and `line` to discover related implementations.
 5. If the answer may live in a dependent or sibling repo, pass all relevant repo paths to one `semble search` call.
-6. Use a text search such as rg or grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
+6. Use a literal text search only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
 """
