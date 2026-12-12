@@ -118,10 +118,22 @@ def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult
     return WriteResult(dest, "updated" if existed else "created")
 
 
-def _bundled(name: str) -> str:
-    """Read a bundled agent file, pinning its uvx fallback to the installed semble version."""
-    src = files("semble").joinpath(f"agents/{name}").read_text(encoding="utf-8")
-    return src.replace('"semble[mcp]"', f'"{SEMBLE_PIN}"')
+def _bundled(name: str, mcp: bool = False) -> str:
+    """Render a bundled agent file: its own header plus the shared CLI body, or the MCP body if its header allows it.
+
+    A header's `mcp-tools:` line replaces its `tools:` line when rendering for MCP, and is dropped otherwise.
+    A TOML header marks where the body goes with `{body}`, so it stays valid TOML.
+    The uvx fallback is pinned to the installed semble version.
+    """
+    agents = files("semble").joinpath("agents")
+    header_lines = agents.joinpath(name).read_text(encoding="utf-8").splitlines(keepends=True)
+    mcp = mcp and any(line.startswith("mcp-tools:") for line in header_lines)
+    header = "".join(
+        line.removeprefix("mcp-") for line in header_lines if not line.startswith("mcp-tools:" if not mcp else "tools:")
+    )
+    body = agents.joinpath("_body_mcp.md" if mcp else "_body_cli.md").read_text(encoding="utf-8")
+    text = header.replace("{body}", body) if name.endswith(".toml") else header + "\n" + body
+    return text.replace('"semble[mcp]"', f'"{SEMBLE_PIN}"')
 
 
 def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -129,11 +141,7 @@ def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     dest = agent.subagent_path
     if dest is None:
         return None
-    name = f"{agent.id}{dest.suffix}"
-    mcp_name = f"{agent.id}.mcp{dest.suffix}"  # bundled only for agents whose sub-agents can call MCP tools
-    if has_mcp(agent) and files("semble").joinpath(f"agents/{mcp_name}").is_file():
-        name = mcp_name
-    return _sync_file(dest, mode, lambda: _bundled(name))
+    return _sync_file(dest, mode, lambda: _bundled(f"{agent.id}{dest.suffix}", mcp=has_mcp(agent)))
 
 
 def _is_installed(integration: IntegrationType, agent: AgentTarget) -> bool:

@@ -441,7 +441,8 @@ def test_run_text_follows_installed_mcp(run_setup, claude_agent):
     """Instructions and sub-agent text match whether semble's MCP server is configured, also across separate runs."""
     mcp, instructions, subagent = IntegrationType.MCP, IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT
     cli_text = (CLI_INSTRUCTIONS, _bundled("claude.md"))
-    mcp_text = (INSTRUCTIONS, _bundled("claude.mcp.md"))
+    mcp_text = (INSTRUCTIONS, _bundled("claude.md", mcp=True))
+    assert "\ntools: mcp__semble__search, " in mcp_text[1] and "mcp-tools" not in cli_text[1] + mcp_text[1]
     steps = [
         ("install", [instructions, subagent], cli_text),
         ("install", [mcp], mcp_text),  # adding MCP later refreshes the files installed before
