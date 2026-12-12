@@ -224,8 +224,8 @@ AGENTS: list[AgentTarget] = [
     AgentTarget(
         id="copilot",
         display_name="GitHub Copilot",
-        binary=None,
-        config_dir=_HOME / ".config" / "github-copilot",
+        binary="copilot",
+        config_dir=_HOME / ".copilot",
         mcp=McpConfig(_HOME / ".copilot" / "mcp-config.json", "mcpServers", _BARE_STDIO_SERVER_CONFIG),
         instructions_path=None,
         subagent_path=_HOME / ".copilot" / "agents" / "semble-search.agent.md",
