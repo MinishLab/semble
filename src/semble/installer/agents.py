@@ -104,8 +104,8 @@ def _instructions_block(body: str) -> str:
     return f"{SEMBLE_START}\n## Semble Code Search\n\n{read_bundled(body)}{SEMBLE_END}\n"
 
 
-INSTRUCTIONS = _instructions_block("_body_mcp.md")
-CLI_INSTRUCTIONS = _instructions_block("_body_cli.md")
+INSTRUCTIONS = _instructions_block("body_mcp.md")
+CLI_INSTRUCTIONS = _instructions_block("body_cli.md")
 
 SKILL_POINTER = f"{SEMBLE_START}\nUse the `semble` skill for code search instead of Grep or Glob.\n{SEMBLE_END}\n"
 

@@ -83,11 +83,9 @@ def _apply_mcp(agent: AgentTarget, mode: Mode) -> WriteResult | None:
 
 def _has_mcp(agent: AgentTarget) -> bool:
     """Return True if the agent's config has the semble MCP server."""
-    if agent.mcp is None:
-        return False
-    if agent.mcp.format == "toml":
+    if agent.mcp is not None and agent.mcp.format == "toml":
         return has_toml_block(agent.mcp.path)
-    return has_json_member(agent.mcp.path, agent.mcp.key, "semble")
+    return agent.mcp is not None and has_json_member(agent.mcp.path, agent.mcp.key, "semble")
 
 
 def _instructions_text(agent: AgentTarget) -> str:
@@ -139,7 +137,7 @@ def _bundled(name: str, mcp: bool = False) -> str:
         for line in lines
         if not line.startswith("mcp-tools:")
     )
-    return header.replace("{body}", read_bundled("_body_cli.md" if tools is None else "_body_mcp.md").rstrip("\n"))
+    return header.replace("{body}", read_bundled("body_cli.md" if tools is None else "body_mcp.md").rstrip("\n"))
 
 
 def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -161,7 +159,7 @@ def _refresh(agent: AgentTarget) -> list[WriteResult]:
             results.append(_apply_instructions(agent, "install"))
     if agent.subagent_path is not None and agent.subagent_path.exists():
         results.append(_apply_subagent(agent, "install"))
-    return [r for r in results if r is not None and r.action == "updated"]
+    return [r for r in results if r is not None and r.action != "unchanged"]
 
 
 def _apply_skill(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -279,7 +277,8 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
                 refresh = result.action not in ("error", "skipped")
         if refresh:
             for result in _refresh(agent):
-                print(f"    {_tick(True)} refreshed for the MCP change → {_display_path(result.path)}")
+                ok = result.action == "updated"
+                print(f"    {_tick(ok)} refresh for the MCP change ({result.action}) → {_display_path(result.path)}")
         print()
 
 

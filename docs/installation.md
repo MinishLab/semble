@@ -438,11 +438,11 @@ Relative `repo` paths resolve against the directory the server was started in, s
 
 ### Instructions (AGENTS.md / CLAUDE.md)
 
-Add the usage guide to your `AGENTS.md` or `CLAUDE.md` under a `## Semble Code Search` heading so your agent knows when and how to use semble. Use [`src/semble/agents/_body_mcp.md`](../src/semble/agents/_body_mcp.md) if you set up the MCP server, or [`_body_cli.md`](../src/semble/agents/_body_cli.md) for the CLI only. `semble install --agent <agent> --type instructions -y` writes the right one for you.
+Add the usage guide to your `AGENTS.md` or `CLAUDE.md` under a `## Semble Code Search` heading so your agent knows when and how to use semble. Use [`src/semble/agents/body_mcp.md`](../src/semble/agents/body_mcp.md) if you set up the MCP server, or [`body_cli.md`](../src/semble/agents/body_cli.md) for the CLI only. `semble install --agent <agent> --type instructions -y` writes the right one for you.
 
 ### Sub-agent
 
-For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. The files in [`src/semble/agents/`](../src/semble/agents/) hold only each harness's header: copy the appropriate one to your agent's agents directory and replace its `{body}` line with the contents of `_body_cli.md`. `semble install --agent <agent> --type subagent -y` does this for you:
+For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. The files in [`src/semble/agents/`](../src/semble/agents/) hold only each harness's header: copy the appropriate one to your agent's agents directory and replace its `{body}` line with the contents of `body_cli.md`. `semble install --agent <agent> --type subagent -y` does this for you:
 
 > **Pi prerequisite:** Pi sub-agents require the Pi agents extension. Run `pi install npm:pi-agents` once before installing.
 
@@ -466,7 +466,7 @@ For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, Op
 
 ### Skill
 
-For harnesses that support [Agent Skills](https://agentskills.io), you can install a `semble` skill instead of the AGENTS.md block. Copy [`src/semble/agents/skill.md`](../src/semble/agents/skill.md) to the destination below as `SKILL.md`, replacing its `{body}` line with the contents of `_body_cli.md`:
+For harnesses that support [Agent Skills](https://agentskills.io), you can install a `semble` skill instead of the AGENTS.md block. Copy [`src/semble/agents/skill.md`](../src/semble/agents/skill.md) to the destination below as `SKILL.md`, replacing its `{body}` line with the contents of `body_cli.md`:
 
 | Agent | Destination |
 |---|---|

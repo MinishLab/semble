@@ -438,7 +438,7 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     assert claude_agent.instructions_path.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
-def test_run_instructions_follow_installed_mcp(run_setup, claude_agent):
+def test_run_instructions_follow_installed_mcp(run_setup, claude_agent, capsys):
     """MCP changes refresh semble's instructions block, even if edited, and sub-agent, but not a skill pointer."""
     path = claude_agent.instructions_path
     mcp = [IntegrationType.MCP]
@@ -473,6 +473,11 @@ def test_run_instructions_follow_installed_mcp(run_setup, claude_agent):
     claude_agent.mcp.path.unlink()
     run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
     assert path.read_text(encoding="utf-8") == malformed
+
+    subagent.chmod(0o444)
+    run("uninstall", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert "refresh for the MCP change (error)" in capsys.readouterr().out
+    subagent.chmod(0o644)
 
     path.write_text(CLI_INSTRUCTIONS, encoding="utf-8")
     run("uninstall", agent_ids=["claude"], integration_ids=types, yes=True)
