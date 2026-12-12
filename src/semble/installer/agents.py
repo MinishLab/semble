@@ -179,13 +179,6 @@ def _xdg_jsonc_path(app: str) -> Path:
     return jsonc if _exists_or_denied(jsonc) else (json_ if _exists_or_denied(json_) else jsonc)
 
 
-def _copilot_config_dir() -> Path:
-    """Return the GitHub Copilot config directory, preferring ~/.copilot over legacy ~/.config/github-copilot."""
-    primary = _HOME / ".copilot"
-    legacy = _HOME / ".config" / "github-copilot"
-    return primary if _exists_or_denied(primary) else (legacy if _exists_or_denied(legacy) else primary)
-
-
 def _vscode_mcp_path() -> Path:
     """Return the user-level VS Code mcp.json path for the current OS."""
     if sys.platform == "darwin":
@@ -251,7 +244,7 @@ AGENTS: list[AgentTarget] = [
         id="copilot",
         display_name="GitHub Copilot",
         binary="copilot",
-        config_dir=_copilot_config_dir(),
+        config_dir=_HOME / ".copilot",
         mcp=McpConfig(_HOME / ".copilot" / "mcp-config.json", "mcpServers", _BARE_STDIO_SERVER_CONFIG),
         instructions_path=None,
         subagent_path=_HOME / ".copilot" / "agents" / "semble-search.agent.md",
