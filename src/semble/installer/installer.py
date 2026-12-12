@@ -14,6 +14,7 @@ from semble.installer.agents import (
     CLI_INSTRUCTIONS,
     INSTRUCTIONS,
     SEMBLE_PIN,
+    SEMBLE_START,
     SKILL_POINTER,
     AgentTarget,
     IntegrationType,
@@ -22,6 +23,8 @@ from semble.installer.agents import (
     is_detected,
 )
 from semble.installer.config import (
+    has_json_member,
+    has_toml_block,
     merge_json_member,
     merge_toml_block,
     remove_json_member,
@@ -78,14 +81,21 @@ def _apply_mcp(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     return merge_mcp(agent) if mode == "install" else remove_mcp(agent)
 
 
-def _apply_instructions(agent: AgentTarget, mode: Mode, with_mcp: bool = True) -> WriteResult | None:
+def has_mcp(agent: AgentTarget) -> bool:
+    """Return True if the agent's config has the semble MCP server."""
+    if agent.mcp is not None and agent.mcp.format == "toml":
+        return has_toml_block(agent.mcp.path)
+    return agent.mcp is not None and has_json_member(agent.mcp.path, agent.mcp.key, "semble")
+
+
+def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     """Apply or remove the instructions block integration for one agent; without MCP the block covers the CLI only."""
     path = agent.instructions_path
     if path is None:
         return None
     if mode == "uninstall":
         return WriteResult(path, remove_marked(path))
-    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if with_mcp else CLI_INSTRUCTIONS))
+    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if has_mcp(agent) else CLI_INSTRUCTIONS))
 
 
 def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult:
@@ -119,7 +129,22 @@ def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     dest = agent.subagent_path
     if dest is None:
         return None
-    return _sync_file(dest, mode, lambda: _bundled(f"{agent.id}{dest.suffix}"))
+    name = f"{agent.id}{dest.suffix}"
+    mcp_name = f"{agent.id}.mcp{dest.suffix}"  # bundled only for agents whose sub-agents can call MCP tools
+    if has_mcp(agent) and files("semble").joinpath(f"agents/{mcp_name}").is_file():
+        name = mcp_name
+    return _sync_file(dest, mode, lambda: _bundled(name))
+
+
+def _is_installed(integration: IntegrationType, agent: AgentTarget) -> bool:
+    """Return True if the agent already has semble's instructions block or sub-agent file, whose text depends on MCP."""
+    if integration is IntegrationType.SUBAGENT:
+        return agent.subagent_path is not None and agent.subagent_path.exists()
+    path = agent.instructions_path
+    if integration is not IntegrationType.INSTRUCTIONS or path is None or not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8")
+    return SEMBLE_START in text and SKILL_POINTER not in text
 
 
 def _apply_skill(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -220,15 +245,11 @@ def _print_plan(agents: list[AgentTarget], integrations: list[_Integration]) -> 
 
 def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integration]) -> None:
     """Execute install or uninstall for all chosen agents and integrations, printing results."""
-    with_mcp = any(i.id is IntegrationType.MCP for i in integrations)
     print()
     for agent in agents:
         print(f"  {_BOLD}{agent.display_name}{_RESET}")
         for integ in integrations:
-            if integ.id is IntegrationType.INSTRUCTIONS:
-                result = _apply_instructions(agent, mode, with_mcp)
-            else:
-                result = integ.apply(agent, mode)
+            result = integ.apply(agent, mode)
             if result is None:
                 print(f"    {_DIM}– {integ.id.value}: not supported{_RESET}")
                 continue
@@ -236,6 +257,12 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
             detail = _ACTION_DETAIL.get(result.action, "")
             suffix = f" — {detail}" if detail else ""
             print(f"    {_tick(ok)} {integ.id.value} ({result.action}){suffix} → {_display_path(result.path)}")
+        # Files installed in an earlier run follow the MCP setup this run may have changed.
+        for integ in _INTEGRATIONS:
+            if integ not in integrations and _is_installed(integ.id, agent):
+                result = integ.apply(agent, "install")
+                if result is not None and result.action == "updated":
+                    print(f"    {_tick(True)} {integ.id.value} (refreshed) → {_display_path(result.path)}")
         print()
 
 

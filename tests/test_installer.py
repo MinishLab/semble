@@ -39,8 +39,10 @@ from semble.installer.installer import (
     _apply_mcp,
     _apply_skill,
     _apply_subagent,
+    _bundled,
     _checkbox,
     _print_plan,
+    has_mcp,
     merge_mcp,
     remove_mcp,
 )
@@ -266,8 +268,12 @@ def test_remove_mcp_not_found(claude_agent, setup):
 def test_codex_toml_merge_and_remove(tmp_path):
     """The Codex TOML helpers add/remove [mcp_servers.semble] while preserving other tables and keys."""
     f = tmp_path / "config.toml"
+    codex = next(a for a in AGENTS if a.id == "codex")
+    codex = replace(codex, mcp=replace(codex.mcp, path=f))
     f.write_text('model = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n')
+    assert not has_mcp(codex)
     assert merge_toml_block(f) == "updated"
+    assert has_mcp(codex)
     text = f.read_text()
     assert _CODEX_MCP_HEADER in text
     assert 'model = "gpt-5"' in text
@@ -278,6 +284,7 @@ def test_codex_toml_merge_and_remove(tmp_path):
     text = f.read_text()
     assert _CODEX_MCP_HEADER not in text
     assert "[mcp_servers.other]" in text  # only the semble table is removed
+    assert not has_mcp(codex)
 
 
 def test_codex_toml_merge_replaces_section_with_inline_comment(tmp_path):
@@ -419,7 +426,7 @@ def test_apply_skill(claude_agent):
 
     _apply_instructions(claude_agent, "install")
     _apply_skill(claude_agent, "uninstall")
-    assert md.read_text(encoding="utf-8") == INSTRUCTIONS
+    assert md.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
 def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
@@ -430,13 +437,24 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     assert claude_agent.instructions_path.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
-@pytest.mark.parametrize("with_mcp", [True, False])
-def test_run_instructions_match_mcp_selection(run_setup, claude_agent, with_mcp):
-    """The instructions block only mentions the MCP server when the MCP integration is installed too."""
-    types = [IntegrationType.MCP, IntegrationType.INSTRUCTIONS] if with_mcp else [IntegrationType.INSTRUCTIONS]
-    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
-    expected = INSTRUCTIONS if with_mcp else CLI_INSTRUCTIONS
-    assert claude_agent.instructions_path.read_text(encoding="utf-8") == expected
+def test_run_text_follows_installed_mcp(run_setup, claude_agent):
+    """Instructions and sub-agent text match whether semble's MCP server is configured, also across separate runs."""
+    mcp, instructions, subagent = IntegrationType.MCP, IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT
+    cli_text = (CLI_INSTRUCTIONS, _bundled("claude.md"))
+    mcp_text = (INSTRUCTIONS, _bundled("claude.mcp.md"))
+    steps = [
+        ("install", [instructions, subagent], cli_text),
+        ("install", [mcp], mcp_text),  # adding MCP later refreshes the files installed before
+        ("uninstall", [mcp], cli_text),
+        ("install", [mcp, instructions, subagent], mcp_text),
+    ]
+    for mode, types, expected in steps:
+        run(mode, agent_ids=["claude"], integration_ids=types, yes=True)
+        texts = (p.read_text(encoding="utf-8") for p in (claude_agent.instructions_path, claude_agent.subagent_path))
+        assert tuple(texts) == expected, (mode, types)
+
+    run("uninstall", agent_ids=["claude"], integration_ids=[instructions, subagent], yes=True)
+    assert not claude_agent.instructions_path.exists() and not claude_agent.subagent_path.exists()
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)
