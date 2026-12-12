@@ -10,6 +10,7 @@ from semble.installer import run
 from semble.installer.agents import (
     _STDIO_SERVER_CONFIG,
     AGENTS,
+    CLI_INSTRUCTIONS,
     INSTRUCTIONS,
     SEMBLE_END,
     SEMBLE_PIN,
@@ -38,7 +39,9 @@ from semble.installer.installer import (
     _apply_mcp,
     _apply_skill,
     _apply_subagent,
+    _bundled,
     _checkbox,
+    _has_mcp,
     _print_plan,
     merge_mcp,
     remove_mcp,
@@ -265,8 +268,12 @@ def test_remove_mcp_not_found(claude_agent, setup):
 def test_codex_toml_merge_and_remove(tmp_path):
     """The Codex TOML helpers add/remove [mcp_servers.semble] while preserving other tables and keys."""
     f = tmp_path / "config.toml"
+    codex = next(a for a in AGENTS if a.id == "codex")
+    codex = replace(codex, mcp=replace(codex.mcp, path=f))
     f.write_text('model = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n')
+    assert not _has_mcp(codex)
     assert merge_toml_block(f) == "updated"
+    assert _has_mcp(codex)
     text = f.read_text()
     assert _CODEX_MCP_HEADER in text
     assert 'model = "gpt-5"' in text
@@ -277,6 +284,8 @@ def test_codex_toml_merge_and_remove(tmp_path):
     text = f.read_text()
     assert _CODEX_MCP_HEADER not in text
     assert "[mcp_servers.other]" in text  # only the semble table is removed
+    f.write_text(f"# {_CODEX_MCP_HEADER}\n" + text)
+    assert not _has_mcp(codex)
 
 
 def test_codex_toml_merge_replaces_section_with_inline_comment(tmp_path):
@@ -418,7 +427,7 @@ def test_apply_skill(claude_agent):
 
     _apply_instructions(claude_agent, "install")
     _apply_skill(claude_agent, "uninstall")
-    assert md.read_text(encoding="utf-8") == INSTRUCTIONS
+    assert md.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
 def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
@@ -426,7 +435,79 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     both = [IntegrationType.INSTRUCTIONS, IntegrationType.SKILL]
     run("install", agent_ids=["claude"], integration_ids=both, yes=True)
     assert claude_agent.skill_path.exists()
-    assert claude_agent.instructions_path.read_text(encoding="utf-8") == INSTRUCTIONS
+    assert claude_agent.instructions_path.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
+
+
+def test_run_instructions_follow_installed_mcp(run_setup, claude_agent, capsys):
+    """MCP changes refresh semble's instructions block, even if edited, and sub-agent, but not a skill pointer."""
+    path = claude_agent.instructions_path
+    mcp = [IntegrationType.MCP]
+    run("install", agent_ids=["claude"], integration_ids=[IntegrationType.SKILL], yes=True)
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == SKILL_POINTER
+
+    subagent, cli_subagent, mcp_subagent = (
+        claude_agent.subagent_path,
+        _bundled("claude.md"),
+        _bundled("claude.md", True),
+    )
+    assert "\ntools: Bash, Read\n" in cli_subagent and "\ntools: mcp__semble__search, " in mcp_subagent
+    assert "mcp-tools" not in cli_subagent + mcp_subagent
+    types = [IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT]
+    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
+    assert (path.read_text(encoding="utf-8"), subagent.read_text(encoding="utf-8")) == (INSTRUCTIONS, mcp_subagent)
+    run("uninstall", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert (path.read_text(encoding="utf-8"), subagent.read_text(encoding="utf-8")) == (CLI_INSTRUCTIONS, cli_subagent)
+
+    edited = CLI_INSTRUCTIONS.replace(SEMBLE_END, f"Edited guidance\n{SEMBLE_END}")
+    path.write_text("My instructions\n\n" + edited, encoding="utf-8")
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == "My instructions\n\n" + INSTRUCTIONS
+
+    claude_agent.mcp.path.write_text("{broken", encoding="utf-8")
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == "My instructions\n\n" + INSTRUCTIONS
+
+    malformed = f"{SEMBLE_END}\n\n{INSTRUCTIONS}"
+    path.write_text(malformed, encoding="utf-8")
+    claude_agent.mcp.path.unlink()
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == malformed
+
+    subagent.chmod(0o444)
+    run("uninstall", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert "refresh for the MCP change (error)" in capsys.readouterr().out
+    subagent.chmod(0o644)
+
+    path.write_text(CLI_INSTRUCTIONS, encoding="utf-8")
+    run("uninstall", agent_ids=["claude"], integration_ids=types, yes=True)
+    assert not path.exists() and not subagent.exists()
+
+
+def test_run_shared_instructions_need_mcp_for_every_reader(monkeypatch, tmp_path):
+    """Gemini CLI and Antigravity share GEMINI.md: it gets the MCP block only if every set-up reader has the server."""
+    shared = tmp_path / "GEMINI.md"
+    agents = {
+        a.id: replace(
+            a,
+            binary=None,
+            config_dir=tmp_path,
+            mcp=replace(a.mcp, path=tmp_path / f"{a.id}.json"),
+            instructions_path=shared,
+            subagent_path=None,
+        )
+        for a in AGENTS
+        if a.id in ("gemini", "antigravity")
+    }
+    monkeypatch.setattr("semble.installer.installer.AGENTS", list(agents.values()))
+    mcp = [IntegrationType.MCP]
+    run("install", agent_ids=["antigravity"], integration_ids=[*mcp, IntegrationType.INSTRUCTIONS], yes=True)
+    assert shared.read_text(encoding="utf-8") == INSTRUCTIONS  # Gemini CLI isn't set up
+    agents["gemini"].mcp.path.write_text("{}", encoding="utf-8")
+    run("install", agent_ids=["antigravity"], integration_ids=mcp, yes=True)
+    assert shared.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
+    run("install", agent_ids=["gemini"], integration_ids=mcp, yes=True)
+    assert shared.read_text(encoding="utf-8") == INSTRUCTIONS
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)
@@ -516,9 +597,10 @@ def test_mcp_configs_pin_version(config):
 
 
 def test_instructions_pin_version():
-    """The instructions block's CLI fallback line is pinned, not a bare uvx invocation."""
-    assert f'"{SEMBLE_PIN}"' in INSTRUCTIONS
-    assert '"semble[mcp]"' not in INSTRUCTIONS
+    """Both instructions blocks pin their CLI fallback line, not a bare uvx invocation."""
+    for text in (INSTRUCTIONS, CLI_INSTRUCTIONS):
+        assert f'"{SEMBLE_PIN}"' in text
+        assert '"semble[mcp]"' not in text
 
 
 def test_codex_mcp_block_pins_version():

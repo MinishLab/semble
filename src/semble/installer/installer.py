@@ -3,7 +3,6 @@ from __future__ import annotations
 import sys
 from contextlib import suppress
 from dataclasses import dataclass
-from importlib.resources import files
 from pathlib import Path
 from typing import Callable, NoReturn, Sequence, TypeVar
 
@@ -11,16 +10,21 @@ import questionary
 
 from semble.installer.agents import (
     AGENTS,
+    CLI_INSTRUCTIONS,
     INSTRUCTIONS,
-    SEMBLE_PIN,
+    SEMBLE_END,
+    SEMBLE_START,
     SKILL_POINTER,
     AgentTarget,
     IntegrationType,
     Mode,
     WriteResult,
     is_detected,
+    read_bundled,
 )
 from semble.installer.config import (
+    has_json_member,
+    has_toml_block,
     merge_json_member,
     merge_toml_block,
     remove_json_member,
@@ -77,13 +81,31 @@ def _apply_mcp(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     return merge_mcp(agent) if mode == "install" else remove_mcp(agent)
 
 
+def _has_mcp(agent: AgentTarget) -> bool:
+    """Return True if the agent's config has the semble MCP server."""
+    if agent.mcp is not None and agent.mcp.format == "toml":
+        return has_toml_block(agent.mcp.path)
+    return agent.mcp is not None and has_json_member(agent.mcp.path, agent.mcp.key, "semble")
+
+
+def _instructions_text(agent: AgentTarget) -> str:
+    """Return the MCP block only if every set-up agent reading this instructions file has semble's MCP server."""
+    readers = (
+        a
+        for a in AGENTS
+        if a != agent and a.instructions_path == agent.instructions_path and a.mcp is not None and a.mcp.path.exists()
+    )
+    return INSTRUCTIONS if _has_mcp(agent) and all(_has_mcp(a) for a in readers) else CLI_INSTRUCTIONS
+
+
 def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     """Apply or remove the instructions block integration for one agent."""
     path = agent.instructions_path
     if path is None:
         return None
-    action = replace_or_append_marked(path, INSTRUCTIONS) if mode == "install" else remove_marked(path)
-    return WriteResult(path, action)
+    if mode == "uninstall":
+        return WriteResult(path, remove_marked(path))
+    return WriteResult(path, replace_or_append_marked(path, _instructions_text(agent)))
 
 
 def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult:
@@ -106,10 +128,16 @@ def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult
     return WriteResult(dest, "updated" if existed else "created")
 
 
-def _bundled(name: str) -> str:
-    """Read a bundled agent file, pinning its uvx fallback to the installed semble version."""
-    src = files("semble").joinpath(f"agents/{name}").read_text(encoding="utf-8")
-    return src.replace('"semble[mcp]"', f'"{SEMBLE_PIN}"')
+def _bundled(name: str, mcp: bool = False) -> str:
+    """Render a bundled agent header with the shared body; with `mcp`, an `mcp-tools:` line switches it to MCP."""
+    lines = read_bundled(name).splitlines(keepends=True)
+    tools = next((line.removeprefix("mcp-") for line in lines if line.startswith("mcp-tools:")), None) if mcp else None
+    header = "".join(
+        tools if tools is not None and line.startswith("tools:") else line
+        for line in lines
+        if not line.startswith("mcp-tools:")
+    )
+    return header.replace("{body}", read_bundled("body_cli.md" if tools is None else "body_mcp.md").rstrip("\n"))
 
 
 def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -117,7 +145,21 @@ def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     dest = agent.subagent_path
     if dest is None:
         return None
-    return _sync_file(dest, mode, lambda: _bundled(f"{agent.id}{dest.suffix}"))
+    return _sync_file(dest, mode, lambda: _bundled(f"{agent.id}{dest.suffix}", mcp=_has_mcp(agent)))
+
+
+def _refresh(agent: AgentTarget) -> list[WriteResult]:
+    """Rewrite semble's installed instructions block (not a skill pointer) and sub-agent file for the current MCP setup."""
+    results = []
+    path = agent.instructions_path
+    if path is not None and path.exists():
+        before_end, end, _ = path.read_text(encoding="utf-8").partition(SEMBLE_END)
+        _, start, block = before_end.partition(SEMBLE_START)
+        if start and end and f"{start}{block}{end}" != SKILL_POINTER.rstrip("\n"):
+            results.append(_apply_instructions(agent, "install"))
+    if agent.subagent_path is not None and agent.subagent_path.exists():
+        results.append(_apply_subagent(agent, "install"))
+    return [r for r in results if r is not None and r.action != "unchanged"]
 
 
 def _apply_skill(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -157,7 +199,7 @@ _INTEGRATIONS: list[_Integration] = [
     _Integration(
         IntegrationType.INSTRUCTIONS,
         "Instructions",
-        "adds CLI usage guidance to AGENTS.md / CLAUDE.md",
+        "adds usage guidance to AGENTS.md / CLAUDE.md, for MCP or the CLI",
         _apply_instructions,
         lambda a: a.instructions_path,
     ),
@@ -221,6 +263,7 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
     print()
     for agent in agents:
         print(f"  {_BOLD}{agent.display_name}{_RESET}")
+        refresh = False
         for integ in integrations:
             result = integ.apply(agent, mode)
             if result is None:
@@ -230,6 +273,12 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
             detail = _ACTION_DETAIL.get(result.action, "")
             suffix = f" — {detail}" if detail else ""
             print(f"    {_tick(ok)} {integ.id.value} ({result.action}){suffix} → {_display_path(result.path)}")
+            if integ.id is IntegrationType.MCP:
+                refresh = result.action not in ("error", "skipped")
+        if refresh:
+            for result in _refresh(agent):
+                ok = result.action == "updated"
+                print(f"    {_tick(ok)} refresh for the MCP change ({result.action}) → {_display_path(result.path)}")
         print()
 
 

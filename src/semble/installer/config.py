@@ -173,6 +173,25 @@ def merge_json_member(path: Path, section_key: str, member_key: str, value: dict
     return "updated" if existed else "created"
 
 
+def _find_member(obj: Node, src: bytes, section_key: str, member_key: str) -> Node | None:
+    """Return the `section_key.member_key` member under object `obj`, or None if any part is missing."""
+    container = obj
+    for key in section_key.split("."):
+        section = _member(container, src, key)
+        if section is None or _value_of(section).type != "object":
+            return None
+        container = _value_of(section)
+    return _member(container, src, member_key)
+
+
+def has_json_member(path: Path, section_key: str, member_key: str) -> bool:
+    """Return True if a JSON5 config file has a `section_key.member_key` entry."""
+    if not path.exists():
+        return False
+    located = _json5_object(path.read_text(encoding="utf-8"))
+    return isinstance(located, tuple) and _find_member(*located, section_key, member_key) is not None
+
+
 def remove_json_member(path: Path, section_key: str, member_key: str) -> Action:
     """Remove `section_key.member_key` from a JSON5 config file, leaving everything else intact."""
     if not path.exists():
@@ -183,13 +202,7 @@ def remove_json_member(path: Path, section_key: str, member_key: str) -> Action:
         return located
     obj, src = located
 
-    container = obj
-    for key in section_key.split("."):
-        section = _member(container, src, key)
-        if section is None or _value_of(section).type != "object":
-            return "not-found"
-        container = _value_of(section)
-    member = _member(container, src, member_key)
+    member = _find_member(obj, src, section_key, member_key)
     if member is None:
         return "not-found"
 
@@ -275,6 +288,13 @@ def merge_toml_block(path: Path) -> Action:
     base = _strip_toml_section(existing, _CODEX_MCP_HEADER).rstrip("\n")
     path.write_text((base + "\n\n" if base else "") + _CODEX_MCP_BLOCK, encoding="utf-8")
     return "created" if not existed else "updated"
+
+
+def has_toml_block(path: Path) -> bool:
+    """Return True if a Codex config.toml has the semble [mcp_servers.semble] table."""
+    return path.exists() and any(
+        line.split("#", 1)[0].strip() == _CODEX_MCP_HEADER for line in path.read_text(encoding="utf-8").splitlines()
+    )
 
 
 def remove_toml_block(path: Path) -> Action:
