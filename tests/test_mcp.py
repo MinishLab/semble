@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from model2vec import StaticModel
 
 from semble.mcp import _CACHE_MAX_SIZE, _IndexCache, create_server, serve
@@ -282,13 +283,11 @@ async def test_index_cache_ignores_cache_save_failure(cache: _IndexCache, tmp_pa
     ],
 )
 async def test_tool_index_failure(cache: _IndexCache, tool: str, args: dict[str, object]) -> None:
-    """Both tools return a friendly error message when indexing fails."""
+    """Both tools fail the call with the indexing error, so clients see isError instead of a normal result."""
     with patch("semble.mcp.SembleIndex.from_git", side_effect=RuntimeError("clone failed")):
         server = create_server(cache)
-        result = await server.call_tool(tool, args)
-    text = _tool_text(result)
-    assert "Failed to index" in text
-    assert "clone failed" in text
+        with pytest.raises(ToolError, match="Failed to index.*clone failed"):
+            await server.call_tool(tool, args)
 
 
 @pytest.mark.anyio
@@ -512,8 +511,8 @@ async def test_tool_rejects_invalid_repo(
 ) -> None:
     """Both tools reject unsafe git transport schemes (ssh://, file://, SCP-form) and an empty repo list."""
     server = create_server(cache)
-    result = await server.call_tool(tool, {**extra_args, "repo": repo})
-    assert expected in _tool_text(result)
+    with pytest.raises(ToolError, match=expected):
+        await server.call_tool(tool, {**extra_args, "repo": repo})
 
 
 @pytest.mark.anyio
