@@ -12,6 +12,8 @@ from semble.installer.agents import (
     AGENTS,
     CLI_INSTRUCTIONS,
     INSTRUCTIONS,
+    SEMBLE_END,
+    SEMBLE_START,
     SKILL_POINTER,
     AgentTarget,
     IntegrationType,
@@ -89,9 +91,13 @@ def _has_mcp(agent: AgentTarget) -> bool:
 
 
 def _instructions_text(agent: AgentTarget) -> str:
-    """Return the MCP block only if every installed agent reading this instructions file has semble's MCP server."""
-    readers = [a for a in AGENTS if a.instructions_path == agent.instructions_path and is_detected(a)]
-    return INSTRUCTIONS if all(_has_mcp(a) for a in [agent, *readers]) else CLI_INSTRUCTIONS
+    """Return the MCP block only if every set-up agent reading this instructions file has semble's MCP server."""
+    readers = (
+        a
+        for a in AGENTS
+        if a != agent and a.instructions_path == agent.instructions_path and a.mcp is not None and a.mcp.path.exists()
+    )
+    return INSTRUCTIONS if _has_mcp(agent) and all(_has_mcp(a) for a in readers) else CLI_INSTRUCTIONS
 
 
 def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -145,17 +151,16 @@ def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
 
 
 def _refresh(agent: AgentTarget) -> list[WriteResult]:
-    """Switch semble's own instructions block and sub-agent file to the current MCP setup, leaving edited files alone."""
+    """Rewrite semble's installed instructions block (not a skill pointer) and sub-agent file for the current MCP setup."""
     results = []
     path = agent.instructions_path
-    stale = CLI_INSTRUCTIONS if _instructions_text(agent) == INSTRUCTIONS else INSTRUCTIONS
-    if path is not None and path.exists() and stale.strip("\n") in path.read_text(encoding="utf-8"):
-        results.append(_apply_instructions(agent, "install"))
-    dest = agent.subagent_path
-    if dest is not None and dest.exists():
-        stale_subagent = _bundled(f"{agent.id}{dest.suffix}", mcp=not _has_mcp(agent))
-        if dest.read_text(encoding="utf-8") == stale_subagent:
-            results.append(_apply_subagent(agent, "install"))
+    if path is not None and path.exists():
+        before_end, end, _ = path.read_text(encoding="utf-8").partition(SEMBLE_END)
+        _, start, block = before_end.partition(SEMBLE_START)
+        if start and end and f"{start}{block}{end}" != SKILL_POINTER.rstrip("\n"):
+            results.append(_apply_instructions(agent, "install"))
+    if agent.subagent_path is not None and agent.subagent_path.exists():
+        results.append(_apply_subagent(agent, "install"))
     return [r for r in results if r is not None and r.action == "updated"]
 
 
@@ -260,6 +265,7 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
     print()
     for agent in agents:
         print(f"  {_BOLD}{agent.display_name}{_RESET}")
+        refresh = False
         for integ in integrations:
             result = integ.apply(agent, mode)
             if result is None:
@@ -269,7 +275,9 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
             detail = _ACTION_DETAIL.get(result.action, "")
             suffix = f" — {detail}" if detail else ""
             print(f"    {_tick(ok)} {integ.id.value} ({result.action}){suffix} → {_display_path(result.path)}")
-        if any(integ.id is IntegrationType.MCP for integ in integrations):
+            if integ.id is IntegrationType.MCP:
+                refresh = result.action not in ("error", "skipped")
+        if refresh:
             for result in _refresh(agent):
                 print(f"    {_tick(True)} refreshed for the MCP change → {_display_path(result.path)}")
         print()

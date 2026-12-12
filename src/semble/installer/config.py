@@ -292,7 +292,9 @@ def merge_toml_block(path: Path) -> Action:
 
 def has_toml_block(path: Path) -> bool:
     """Return True if a Codex config.toml has the semble [mcp_servers.semble] table."""
-    return path.exists() and _CODEX_MCP_HEADER in path.read_text(encoding="utf-8")
+    return path.exists() and any(
+        line.split("#", 1)[0].strip() == _CODEX_MCP_HEADER for line in path.read_text(encoding="utf-8").splitlines()
+    )
 
 
 def remove_toml_block(path: Path) -> Action:

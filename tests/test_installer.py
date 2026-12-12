@@ -284,6 +284,7 @@ def test_codex_toml_merge_and_remove(tmp_path):
     text = f.read_text()
     assert _CODEX_MCP_HEADER not in text
     assert "[mcp_servers.other]" in text  # only the semble table is removed
+    f.write_text(f"# {_CODEX_MCP_HEADER}\n" + text)
     assert not _has_mcp(codex)
 
 
@@ -437,33 +438,52 @@ def test_run_skill_and_instructions_keeps_full_block(run_setup, claude_agent):
     assert claude_agent.instructions_path.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
 
 
-def test_run_text_follows_installed_mcp(run_setup, claude_agent):
-    """Instructions and sub-agent text match whether semble's MCP server is configured, also across separate runs."""
-    mcp, instructions, subagent = IntegrationType.MCP, IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT
-    cli_text = (CLI_INSTRUCTIONS, _bundled("claude.md"))
-    mcp_text = (INSTRUCTIONS, _bundled("claude.md", mcp=True))
-    assert "\ntools: Bash, Read\n" in cli_text[1] and "\ntools: mcp__semble__search, " in mcp_text[1]
-    assert "mcp-tools" not in cli_text[1] + mcp_text[1]
-    steps = [
-        ("install", [instructions, subagent], cli_text),
-        ("install", [mcp], mcp_text),  # adding MCP later refreshes the files installed before
-        ("uninstall", [mcp], cli_text),
-        ("install", [mcp, instructions, subagent], mcp_text),
-    ]
-    for mode, types, expected in steps:
-        run(mode, agent_ids=["claude"], integration_ids=types, yes=True)
-        texts = (p.read_text(encoding="utf-8") for p in (claude_agent.instructions_path, claude_agent.subagent_path))
-        assert tuple(texts) == expected, (mode, types)
+def test_run_instructions_follow_installed_mcp(run_setup, claude_agent):
+    """MCP changes refresh semble's instructions block, even if edited, and sub-agent, but not a skill pointer."""
+    path = claude_agent.instructions_path
+    mcp = [IntegrationType.MCP]
+    run("install", agent_ids=["claude"], integration_ids=[IntegrationType.SKILL], yes=True)
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == SKILL_POINTER
 
-    run("uninstall", agent_ids=["claude"], integration_ids=[instructions, subagent], yes=True)
-    assert not claude_agent.instructions_path.exists() and not claude_agent.subagent_path.exists()
+    subagent, cli_subagent, mcp_subagent = (
+        claude_agent.subagent_path,
+        _bundled("claude.md"),
+        _bundled("claude.md", True),
+    )
+    assert "\ntools: Bash, Read\n" in cli_subagent and "\ntools: mcp__semble__search, " in mcp_subagent
+    assert "mcp-tools" not in cli_subagent + mcp_subagent
+    types = [IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT]
+    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
+    assert (path.read_text(encoding="utf-8"), subagent.read_text(encoding="utf-8")) == (INSTRUCTIONS, mcp_subagent)
+    run("uninstall", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert (path.read_text(encoding="utf-8"), subagent.read_text(encoding="utf-8")) == (CLI_INSTRUCTIONS, cli_subagent)
+
+    edited = CLI_INSTRUCTIONS.replace(SEMBLE_END, f"Edited guidance\n{SEMBLE_END}")
+    path.write_text("My instructions\n\n" + edited, encoding="utf-8")
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == "My instructions\n\n" + INSTRUCTIONS
+
+    claude_agent.mcp.path.write_text("{broken", encoding="utf-8")
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == "My instructions\n\n" + INSTRUCTIONS
+
+    malformed = f"{SEMBLE_END}\n\n{INSTRUCTIONS}"
+    path.write_text(malformed, encoding="utf-8")
+    claude_agent.mcp.path.unlink()
+    run("install", agent_ids=["claude"], integration_ids=mcp, yes=True)
+    assert path.read_text(encoding="utf-8") == malformed
+
+    path.write_text(CLI_INSTRUCTIONS, encoding="utf-8")
+    run("uninstall", agent_ids=["claude"], integration_ids=types, yes=True)
+    assert not path.exists() and not subagent.exists()
 
 
 def test_run_shared_instructions_need_mcp_for_every_reader(monkeypatch, tmp_path):
-    """Gemini CLI and Antigravity share GEMINI.md, so it only gets the MCP block once both have semble's server."""
+    """Gemini CLI and Antigravity share GEMINI.md: it gets the MCP block only if every set-up reader has the server."""
     shared = tmp_path / "GEMINI.md"
-    agents = [
-        replace(
+    agents = {
+        a.id: replace(
             a,
             binary=None,
             config_dir=tmp_path,
@@ -473,23 +493,16 @@ def test_run_shared_instructions_need_mcp_for_every_reader(monkeypatch, tmp_path
         )
         for a in AGENTS
         if a.id in ("gemini", "antigravity")
-    ]
-    monkeypatch.setattr("semble.installer.installer.AGENTS", agents)
-    types = [IntegrationType.MCP, IntegrationType.INSTRUCTIONS]
-    run("install", agent_ids=["gemini"], integration_ids=types, yes=True)
+    }
+    monkeypatch.setattr("semble.installer.installer.AGENTS", list(agents.values()))
+    mcp = [IntegrationType.MCP]
+    run("install", agent_ids=["antigravity"], integration_ids=[*mcp, IntegrationType.INSTRUCTIONS], yes=True)
+    assert shared.read_text(encoding="utf-8") == INSTRUCTIONS  # Gemini CLI isn't set up
+    agents["gemini"].mcp.path.write_text("{}", encoding="utf-8")
+    run("install", agent_ids=["antigravity"], integration_ids=mcp, yes=True)
     assert shared.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
-    run("install", agent_ids=["antigravity"], integration_ids=[IntegrationType.MCP], yes=True)
+    run("install", agent_ids=["gemini"], integration_ids=mcp, yes=True)
     assert shared.read_text(encoding="utf-8") == INSTRUCTIONS
-
-
-def test_run_refresh_leaves_other_files_alone(run_setup, claude_agent):
-    """Adding MCP later leaves a skill pointer and a sub-agent file the user has edited untouched."""
-    types = [IntegrationType.SKILL, IntegrationType.SUBAGENT]
-    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
-    claude_agent.subagent_path.write_text("my own sub-agent\n", encoding="utf-8")
-    run("install", agent_ids=["claude"], integration_ids=[IntegrationType.MCP], yes=True)
-    assert claude_agent.instructions_path.read_text(encoding="utf-8") == SKILL_POINTER
-    assert claude_agent.subagent_path.read_text(encoding="utf-8") == "my own sub-agent\n"
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)
