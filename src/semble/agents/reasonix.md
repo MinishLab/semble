@@ -4,3 +4,5 @@ description: Code search agent for exploring any codebase. Use for finding code 
 runAs: subagent
 allowed-tools: bash, read_file
 ---
+
+{body}

@@ -4,3 +4,5 @@ description: Code search agent for exploring any codebase. Use for finding code 
 tools: Bash, Read
 mcp-tools: mcp__semble__search, mcp__semble__find_related, Read, Bash
 ---
+
+{body}

@@ -5,3 +5,5 @@ tools:
   - run_shell_command
   - read_file
 ---
+
+{body}

@@ -41,8 +41,8 @@ from semble.installer.installer import (
     _apply_subagent,
     _bundled,
     _checkbox,
+    _has_mcp,
     _print_plan,
-    has_mcp,
     merge_mcp,
     remove_mcp,
 )
@@ -271,9 +271,9 @@ def test_codex_toml_merge_and_remove(tmp_path):
     codex = next(a for a in AGENTS if a.id == "codex")
     codex = replace(codex, mcp=replace(codex.mcp, path=f))
     f.write_text('model = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n')
-    assert not has_mcp(codex)
+    assert not _has_mcp(codex)
     assert merge_toml_block(f) == "updated"
-    assert has_mcp(codex)
+    assert _has_mcp(codex)
     text = f.read_text()
     assert _CODEX_MCP_HEADER in text
     assert 'model = "gpt-5"' in text
@@ -284,7 +284,7 @@ def test_codex_toml_merge_and_remove(tmp_path):
     text = f.read_text()
     assert _CODEX_MCP_HEADER not in text
     assert "[mcp_servers.other]" in text  # only the semble table is removed
-    assert not has_mcp(codex)
+    assert not _has_mcp(codex)
 
 
 def test_codex_toml_merge_replaces_section_with_inline_comment(tmp_path):
@@ -456,6 +456,16 @@ def test_run_text_follows_installed_mcp(run_setup, claude_agent):
 
     run("uninstall", agent_ids=["claude"], integration_ids=[instructions, subagent], yes=True)
     assert not claude_agent.instructions_path.exists() and not claude_agent.subagent_path.exists()
+
+
+def test_run_refresh_leaves_other_files_alone(run_setup, claude_agent):
+    """Adding MCP later leaves a skill pointer and a sub-agent file the user has edited untouched."""
+    types = [IntegrationType.SKILL, IntegrationType.SUBAGENT]
+    run("install", agent_ids=["claude"], integration_ids=types, yes=True)
+    claude_agent.subagent_path.write_text("my own sub-agent\n", encoding="utf-8")
+    run("install", agent_ids=["claude"], integration_ids=[IntegrationType.MCP], yes=True)
+    assert claude_agent.instructions_path.read_text(encoding="utf-8") == SKILL_POINTER
+    assert claude_agent.subagent_path.read_text(encoding="utf-8") == "my own sub-agent\n"
 
 
 @pytest.mark.parametrize("agent", [a for a in AGENTS if a.subagent_path is not None], ids=lambda a: a.id)

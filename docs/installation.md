@@ -438,56 +438,11 @@ Relative `repo` paths resolve against the directory the server was started in, s
 
 ### Instructions (AGENTS.md / CLAUDE.md)
 
-Add the snippet below to your `AGENTS.md` or `CLAUDE.md` so your agent knows when and how to call the semble CLI:
-
-```markdown
-## Code Search
-
-Use `semble search` to find code by describing what it does or naming a symbol/identifier, instead of grep:
-
-​```bash
-semble search "authentication flow" ./my-project --max-snippet-lines 10  # first 10 lines only, concise
-semble search "save_pretrained" ./my-project                          # full chunk content
-semble search "save model to disk" ./my-project --top-k 10           # more results
-​```
-
-The index is built on first run (and cached for subsequent runs) and invalidated automatically when files change.
-
-Use `--content docs` to search documentation and prose, `--content config` for config files (yaml, toml, etc.), or `--content all` to search code, docs, and config:
-
-​```bash
-semble search "deployment guide" ./my-project --content docs
-semble search "database host port" ./my-project --content config
-semble search "authentication" ./my-project --content all
-​```
-
-Use `semble find-related` to discover code similar to a known location (pass `file_path` and `line` from a prior search result):
-
-​```bash
-semble find-related src/auth.py 42 ./my-project
-​```
-
-`path` defaults to the current directory when omitted; git URLs are accepted. Pass several paths or URLs to search related repos together, e.g. when this project calls a service defined in a sibling repo. Result paths are then prefixed with the repo name and the output includes a `repos` map from prefix to location:
-
-```bash
-semble search "invoice endpoint" ./service-a ../service-b
-```
-
-If `semble` is not on `$PATH`, use `uvx --from "semble[mcp]" semble` in its place.
-
-### Workflow
-
-1. Start with `semble search` to find relevant chunks. The index is built and cached automatically.
-2. Use `--content docs` for documentation, `--content config` for config files, or `--content all` for everything.
-3. Navigate directly to the returned file and line — do not re-search or grep for the same content.
-4. Optionally use `semble find-related` with a promising result's `file_path` and `line` to discover related implementations.
-5. If the answer may live in a dependent or sibling repo, pass all relevant repo paths to one `semble search` call.
-6. Use grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
-```
+Add the usage guide to your `AGENTS.md` or `CLAUDE.md` under a `## Semble Code Search` heading so your agent knows when and how to use semble. Use [`src/semble/agents/_body_mcp.md`](../src/semble/agents/_body_mcp.md) if you set up the MCP server, or [`_body_cli.md`](../src/semble/agents/_body_cli.md) for the CLI only. `semble install --agent <agent> --type instructions -y` writes the right one for you.
 
 ### Sub-agent
 
-For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. Copy the appropriate file from [`src/semble/agents/`](../src/semble/agents/) to your agent's agents directory:
+For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. The files in [`src/semble/agents/`](../src/semble/agents/) hold only each harness's header: copy the appropriate one to your agent's agents directory and replace its `{body}` line with the contents of `_body_cli.md` (drop the `mcp-tools:` line if there is one). `semble install --agent <agent> --type subagent -y` does this for you, and uses the MCP version where the harness supports it:
 
 > **Pi prerequisite:** Pi sub-agents require the Pi agents extension. Run `pi install npm:pi-agents` once before installing.
 
@@ -511,7 +466,7 @@ For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, Op
 
 ### Skill
 
-For harnesses that support [Agent Skills](https://agentskills.io), you can install a `semble` skill instead of the AGENTS.md block. Copy [`src/semble/agents/skill.md`](../src/semble/agents/skill.md) to the destination below as `SKILL.md`:
+For harnesses that support [Agent Skills](https://agentskills.io), you can install a `semble` skill instead of the AGENTS.md block. Copy [`src/semble/agents/skill.md`](../src/semble/agents/skill.md) to the destination below as `SKILL.md`, replacing its `{body}` line with the contents of `_body_cli.md`:
 
 | Agent | Destination |
 |---|---|

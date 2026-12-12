@@ -7,6 +7,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from enum import Enum
+from importlib.resources import files
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
@@ -91,61 +92,20 @@ _ZED_SERVER_CONFIG: dict[str, object] = {  # Zed: command/args only, no "source"
     "args": ["--from", SEMBLE_PIN, "semble"],
 }
 
-_CLI_EXAMPLES = f"""\
-```bash
-semble search "authentication flow" ./my-project --max-snippet-lines 10
-semble search "deployment guide" ./my-project --content docs
-semble search "database host port" ./my-project --content config
-semble find-related src/auth.py 42 ./my-project
-semble search "save model to disk" ./my-project --top-k 10
-```
 
-The index is built on first run and cached automatically. If `semble` is not on `$PATH`, use `uvx --from "{SEMBLE_PIN}" semble`.
-"""
+def read_bundled(name: str) -> str:
+    """Read a file from semble's bundled agent texts, pinning its uvx fallback to the installed semble version."""
+    text = files("semble").joinpath(f"agents/{name}").read_text(encoding="utf-8")
+    return text.replace('"semble[mcp]"', f'"{SEMBLE_PIN}"')
 
-INSTRUCTIONS = f"""\
-{SEMBLE_START}
-## Semble Code Search
 
-A `semble` MCP server is available with two tools:
-- `search` — search the codebase with a natural-language or code query.
-- `find_related` — find code similar to a specific file and line.
+def _instructions_block(body: str) -> str:
+    """Wrap a shared body in the marked section written to AGENTS.md / CLAUDE.md."""
+    return f"{SEMBLE_START}\n## Semble Code Search\n\n{read_bundled(body)}{SEMBLE_END}\n"
 
-Use semble's `search` tool to find where something is implemented — instead of using Grep or Glob to discover files. After semble returns the file and line, navigate there directly and read that file. Do not grep for the same content again.
 
-Pass `content="docs"` to the MCP search tool for documentation and prose, `content="config"` for config files, or `content="all"` for everything. On the CLI, use `--content docs`, `--content config`, or `--content all` instead.
-
-For CLI fallback or sub-agents without MCP access, use:
-
-{_CLI_EXAMPLES}
-### Workflow
-
-1. Call semble's `search` tool with a query describing what the code does or its name. The tool returns results with 10 lines of context each (function/class signature + first body lines, enough to confirm the location).
-2. Navigate directly to the top result's file and line. Read only the function or class at that location.
-3. Make the edit. Do not re-search or grep for the same content.
-4. Set the MCP search tool's `content` field to `docs`, `config`, or `all` when searching beyond code.
-5. Optionally use semble's `find_related` tool with `file_path`, `line`, and the same `content` selection to discover similar code elsewhere.
-6. Use Grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
-{SEMBLE_END}
-"""
-
-CLI_INSTRUCTIONS = f"""\
-{SEMBLE_START}
-## Semble Code Search
-
-Use the `semble` CLI to find where something is implemented, instead of using grep or find to discover files. After semble returns the file and line, navigate there directly and read that file. Do not grep for the same content again.
-
-{_CLI_EXAMPLES}
-### Workflow
-
-1. Run `semble search` with a query describing what the code does or its name. `--max-snippet-lines 10` keeps results to the signature and first body lines, enough to confirm the location.
-2. Navigate directly to the top result's file and line. Read only the function or class at that location.
-3. Make the edit. Do not re-search or grep for the same content.
-4. Use `--content docs`, `--content config`, or `--content all` when searching beyond code.
-5. Optionally run `semble find-related <file> <line>` to discover similar code elsewhere.
-6. Use grep only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).
-{SEMBLE_END}
-"""
+INSTRUCTIONS = _instructions_block("_body_mcp.md")
+CLI_INSTRUCTIONS = _instructions_block("_body_cli.md")
 
 SKILL_POINTER = f"{SEMBLE_START}\nUse the `semble` skill for code search instead of Grep or Glob.\n{SEMBLE_END}\n"
 

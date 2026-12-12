@@ -5,13 +5,13 @@ import json
 import signal
 import sys
 import warnings
-from importlib.resources import files
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from semble.cli import _cli_main, _maybe_save_index, _print_results, _run_clear, main
+from semble.installer.installer import _bundled
 from semble.types import ContentType, SearchResult
 from semble.utils import format_results
 from semble.version import __version__
@@ -296,8 +296,8 @@ def test_maybe_save_index_logs_error_on_save_failure(capsys: pytest.CaptureFixtu
 
 
 def test_agent_file_tools_are_bash_only() -> None:
-    """The agent file must list only Bash and Read — no MCP tools that require schema loading."""
-    frontmatter = files("semble").joinpath("agents/claude.md").read_text(encoding="utf-8").split("---")[1]
+    """Without MCP, the rendered Claude sub-agent lists only Bash and Read, so it never needs semble's MCP tools."""
+    frontmatter = _bundled("claude.md").split("---")[1]
     tools_line = next(line for line in frontmatter.splitlines() if line.startswith("tools:"))
     tools = [t.strip() for t in tools_line.removeprefix("tools:").split(",")]
     assert set(tools) == {"Bash", "Read"}, f"Unexpected tools in agent file: {tools}"

@@ -8,3 +8,5 @@ permission:
   glob: deny
   grep: deny
 ---
+
+{body}
