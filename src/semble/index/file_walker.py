@@ -87,8 +87,14 @@ def walk_files(root: Path, extensions: Sequence[str], ignore: Sequence[str] | No
     if exclude_spec is not None:
         specs.append(IgnoreSpec(base=root, spec=exclude_spec))
     cwd = Path.cwd().resolve()
+    resolved_root = root.resolve()
     for directory in reversed(root.parents):
-        if directory.is_relative_to(cwd) and (spec := _load_ignore_for_dir(directory)) is not None:
+        resolved = directory.resolve()
+        if (
+            resolved.is_relative_to(cwd)
+            and resolved_root.is_relative_to(resolved)
+            and (spec := _load_ignore_for_dir(directory)) is not None
+        ):
             specs.append(IgnoreSpec(base=directory, spec=spec))
     yield from _walk(root, specs, extensions_set)
 
