@@ -25,7 +25,6 @@ from semble.installer.config import (
     has_toml_block,
     merge_json_member,
     merge_toml_block,
-    read_marked,
     remove_json_member,
     remove_marked,
     remove_toml_block,
@@ -54,7 +53,6 @@ class _Integration:
     apply: Callable[[AgentTarget, Mode], WriteResult | None]
     plan_path: Callable[[AgentTarget], Path | None]
     default: bool = True  # selected when the user doesn't choose integrations
-    refresh: Callable[[AgentTarget], WriteResult | None] | None = None  # follows MCP changes when not chosen
 
 
 def merge_mcp(agent: AgentTarget) -> WriteResult:
@@ -90,6 +88,12 @@ def _has_mcp(agent: AgentTarget) -> bool:
     return has_json_member(agent.mcp.path, agent.mcp.key, "semble")
 
 
+def _instructions_text(agent: AgentTarget) -> str:
+    """Return the MCP block only if every installed agent reading this instructions file has semble's MCP server."""
+    readers = [a for a in AGENTS if a.instructions_path == agent.instructions_path and is_detected(a)]
+    return INSTRUCTIONS if all(_has_mcp(a) for a in [agent, *readers]) else CLI_INSTRUCTIONS
+
+
 def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     """Apply or remove the instructions block integration for one agent."""
     path = agent.instructions_path
@@ -97,7 +101,7 @@ def _apply_instructions(agent: AgentTarget, mode: Mode) -> WriteResult | None:
         return None
     if mode == "uninstall":
         return WriteResult(path, remove_marked(path))
-    return WriteResult(path, replace_or_append_marked(path, INSTRUCTIONS if _has_mcp(agent) else CLI_INSTRUCTIONS))
+    return WriteResult(path, replace_or_append_marked(path, _instructions_text(agent)))
 
 
 def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult:
@@ -121,13 +125,9 @@ def _sync_file(dest: Path, mode: Mode, render: Callable[[], str]) -> WriteResult
 
 
 def _bundled(name: str, mcp: bool = False) -> str:
-    """Render a bundled agent header with the shared CLI body, or the MCP body if MCP is wanted and allowed.
-
-    A header allows MCP with an `mcp-tools:` line, which then replaces its `tools:` line.
-    """
+    """Render a bundled agent header with the shared body; with `mcp`, an `mcp-tools:` line switches it to MCP."""
     lines = read_bundled(name).splitlines(keepends=True)
-    mcp_tools = next((line.removeprefix("mcp-") for line in lines if line.startswith("mcp-tools:")), None)
-    tools = mcp_tools if mcp else None
+    tools = next((line.removeprefix("mcp-") for line in lines if line.startswith("mcp-tools:")), None) if mcp else None
     header = "".join(
         tools if tools is not None and line.startswith("tools:") else line
         for line in lines
@@ -144,23 +144,19 @@ def _apply_subagent(agent: AgentTarget, mode: Mode) -> WriteResult | None:
     return _sync_file(dest, mode, lambda: _bundled(f"{agent.id}{dest.suffix}", mcp=_has_mcp(agent)))
 
 
-def _refresh_instructions(agent: AgentTarget) -> WriteResult | None:
-    """Rewrite the instructions block if it holds semble's text for the other MCP state; leave anything else alone."""
+def _refresh(agent: AgentTarget) -> list[WriteResult]:
+    """Switch semble's own instructions block and sub-agent file to the current MCP setup, leaving edited files alone."""
+    results = []
     path = agent.instructions_path
-    stale = CLI_INSTRUCTIONS if _has_mcp(agent) else INSTRUCTIONS
-    if path is None or read_marked(path) != stale.strip("\n"):
-        return None
-    return _apply_instructions(agent, "install")
-
-
-def _refresh_subagent(agent: AgentTarget) -> WriteResult | None:
-    """Rewrite the sub-agent file if it holds semble's text for the other MCP state; leave anything else alone."""
+    stale = CLI_INSTRUCTIONS if _instructions_text(agent) == INSTRUCTIONS else INSTRUCTIONS
+    if path is not None and path.exists() and stale.strip("\n") in path.read_text(encoding="utf-8"):
+        results.append(_apply_instructions(agent, "install"))
     dest = agent.subagent_path
-    if dest is None or not dest.exists():
-        return None
-    if dest.read_text(encoding="utf-8") != _bundled(f"{agent.id}{dest.suffix}", mcp=not _has_mcp(agent)):
-        return None
-    return _apply_subagent(agent, "install")
+    if dest is not None and dest.exists():
+        stale_subagent = _bundled(f"{agent.id}{dest.suffix}", mcp=not _has_mcp(agent))
+        if dest.read_text(encoding="utf-8") == stale_subagent:
+            results.append(_apply_subagent(agent, "install"))
+    return [r for r in results if r is not None and r.action == "updated"]
 
 
 def _apply_skill(agent: AgentTarget, mode: Mode) -> WriteResult | None:
@@ -203,7 +199,6 @@ _INTEGRATIONS: list[_Integration] = [
         "adds usage guidance to AGENTS.md / CLAUDE.md, for MCP or the CLI",
         _apply_instructions,
         lambda a: a.instructions_path,
-        refresh=_refresh_instructions,
     ),
     _Integration(
         IntegrationType.SUBAGENT,
@@ -211,7 +206,6 @@ _INTEGRATIONS: list[_Integration] = [
         "installs a dedicated semble-search sub-agent",
         _apply_subagent,
         lambda a: a.subagent_path,
-        refresh=_refresh_subagent,
     ),
 ]
 
@@ -275,11 +269,9 @@ def _apply(mode: Mode, agents: list[AgentTarget], integrations: list[_Integratio
             detail = _ACTION_DETAIL.get(result.action, "")
             suffix = f" — {detail}" if detail else ""
             print(f"    {_tick(ok)} {integ.id.value} ({result.action}){suffix} → {_display_path(result.path)}")
-        for integ in _INTEGRATIONS:
-            if integ not in integrations and integ.refresh is not None:
-                result = integ.refresh(agent)
-                if result is not None and result.action == "updated":
-                    print(f"    {_tick(True)} {integ.id.value} (refreshed) → {_display_path(result.path)}")
+        if any(integ.id is IntegrationType.MCP for integ in integrations):
+            for result in _refresh(agent):
+                print(f"    {_tick(True)} refreshed for the MCP change → {_display_path(result.path)}")
         print()
 
 

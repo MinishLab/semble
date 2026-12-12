@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from semble.cli import _cli_main, _maybe_save_index, _print_results, _run_clear, main
-from semble.installer.installer import _bundled
 from semble.types import ContentType, SearchResult
 from semble.utils import format_results
 from semble.version import __version__
@@ -293,15 +292,6 @@ def test_maybe_save_index_logs_error_on_save_failure(capsys: pytest.CaptureFixtu
     with patch("semble.cli.save_index_to_cache", side_effect=OSError("disk full")):
         _maybe_save_index([("/some/path", fake_index)])
     assert "Error saving index" in capsys.readouterr().err
-
-
-def test_agent_file_tools_are_bash_only() -> None:
-    """Without MCP, the rendered Claude sub-agent lists only Bash and Read, so it never needs semble's MCP tools."""
-    frontmatter = _bundled("claude.md").split("---")[1]
-    tools_line = next(line for line in frontmatter.splitlines() if line.startswith("tools:"))
-    tools = [t.strip() for t in tools_line.removeprefix("tools:").split(",")]
-    assert set(tools) == {"Bash", "Read"}, f"Unexpected tools in agent file: {tools}"
-    assert not any("mcp__" in t for t in tools)
 
 
 def _make_valid_index_dir(

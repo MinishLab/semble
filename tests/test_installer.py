@@ -442,7 +442,8 @@ def test_run_text_follows_installed_mcp(run_setup, claude_agent):
     mcp, instructions, subagent = IntegrationType.MCP, IntegrationType.INSTRUCTIONS, IntegrationType.SUBAGENT
     cli_text = (CLI_INSTRUCTIONS, _bundled("claude.md"))
     mcp_text = (INSTRUCTIONS, _bundled("claude.md", mcp=True))
-    assert "\ntools: mcp__semble__search, " in mcp_text[1] and "mcp-tools" not in cli_text[1] + mcp_text[1]
+    assert "\ntools: Bash, Read\n" in cli_text[1] and "\ntools: mcp__semble__search, " in mcp_text[1]
+    assert "mcp-tools" not in cli_text[1] + mcp_text[1]
     steps = [
         ("install", [instructions, subagent], cli_text),
         ("install", [mcp], mcp_text),  # adding MCP later refreshes the files installed before
@@ -456,6 +457,29 @@ def test_run_text_follows_installed_mcp(run_setup, claude_agent):
 
     run("uninstall", agent_ids=["claude"], integration_ids=[instructions, subagent], yes=True)
     assert not claude_agent.instructions_path.exists() and not claude_agent.subagent_path.exists()
+
+
+def test_run_shared_instructions_need_mcp_for_every_reader(monkeypatch, tmp_path):
+    """Gemini CLI and Antigravity share GEMINI.md, so it only gets the MCP block once both have semble's server."""
+    shared = tmp_path / "GEMINI.md"
+    agents = [
+        replace(
+            a,
+            binary=None,
+            config_dir=tmp_path,
+            mcp=replace(a.mcp, path=tmp_path / f"{a.id}.json"),
+            instructions_path=shared,
+            subagent_path=None,
+        )
+        for a in AGENTS
+        if a.id in ("gemini", "antigravity")
+    ]
+    monkeypatch.setattr("semble.installer.installer.AGENTS", agents)
+    types = [IntegrationType.MCP, IntegrationType.INSTRUCTIONS]
+    run("install", agent_ids=["gemini"], integration_ids=types, yes=True)
+    assert shared.read_text(encoding="utf-8") == CLI_INSTRUCTIONS
+    run("install", agent_ids=["antigravity"], integration_ids=[IntegrationType.MCP], yes=True)
+    assert shared.read_text(encoding="utf-8") == INSTRUCTIONS
 
 
 def test_run_refresh_leaves_other_files_alone(run_setup, claude_agent):

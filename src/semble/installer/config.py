@@ -236,13 +236,6 @@ def replace_or_append_marked(path: Path, content: str) -> Action:
     return "created" if not existed else "updated"
 
 
-def read_marked(path: Path) -> str | None:
-    """Return the marked semble section in path, markers included, or None if there is none."""
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    start, end = text.find(SEMBLE_START), text.find(SEMBLE_END)
-    return text[start : end + len(SEMBLE_END)] if -1 < start < end else None
-
-
 def remove_marked(path: Path) -> Action:
     """Remove the marked semble section from path."""
     if not path.exists():

@@ -442,7 +442,7 @@ Add the usage guide to your `AGENTS.md` or `CLAUDE.md` under a `## Semble Code S
 
 ### Sub-agent
 
-For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. The files in [`src/semble/agents/`](../src/semble/agents/) hold only each harness's header: copy the appropriate one to your agent's agents directory and replace its `{body}` line with the contents of `_body_cli.md` (drop the `mcp-tools:` line if there is one). `semble install --agent <agent> --type subagent -y` does this for you, and uses the MCP version where the harness supports it:
+For harnesses that support sub-agents (Claude Code, Cursor, Gemini CLI, Kiro, OpenCode, GitHub Copilot, Codex, Reasonix, Pi, Command Code, Antigravity, ZCode, Grok Build, Qwen Code, Kilo Code), you can install a dedicated `semble-search` sub-agent. The files in [`src/semble/agents/`](../src/semble/agents/) hold only each harness's header: copy the appropriate one to your agent's agents directory and replace its `{body}` line with the contents of `_body_cli.md`. `semble install --agent <agent> --type subagent -y` does this for you:
 
 > **Pi prerequisite:** Pi sub-agents require the Pi agents extension. Run `pi install npm:pi-agents` once before installing.
 
