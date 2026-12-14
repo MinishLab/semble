@@ -73,7 +73,7 @@ def _rg_command(pattern: str, repo_dir: Path) -> list[str]:
 
 
 def _rg_matches(pattern: str, repo_dir: Path) -> list[tuple[str, int]]:
-    """Return (file_path, line_number) matches via rg --json, in rg's output order."""
+    """Return (file_path, line_number) matches via rg --json, sorted by path and line."""
     try:
         proc = subprocess.run(
             _rg_command(pattern, repo_dir),
@@ -100,7 +100,8 @@ def _rg_matches(pattern: str, repo_dir: Path) -> list[tuple[str, int]]:
         ln = data.get("line_number")
         if path and isinstance(ln, int):
             matches.append((path, ln))
-    return matches
+    # rg prints matches in thread-completion order; sorting keeps the callers' _RG_MAX_MATCHES cap stable.
+    return sorted(matches)
 
 
 def _grep_file_units(
