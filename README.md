@@ -1,5 +1,8 @@
 <h2 align="center">
-  <img width="30%" alt="semble logo" src="https://raw.githubusercontent.com/MinishLab/semble/main/assets/images/semble_logo.png"><br/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MinishLab/semble/main/assets/images/semble_logo_dark.png">
+    <img width="38%" alt="semble logo" src="https://raw.githubusercontent.com/MinishLab/semble/main/assets/images/semble_logo_light.png">
+  </picture><br/>
   Fast and Accurate Code Search for Agents<br/>
   <sub>Uses ~99% fewer tokens than grep+read</sub>
 </h2>
