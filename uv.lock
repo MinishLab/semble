@@ -19,6 +19,7 @@ exclude-newer-span = "P1W"
 model2vec = false
 model2vec-rs = false
 semble-grammars = false
+vicinity = false
 
 [[package]]
 name = "annotated-doc"
@@ -3914,7 +3915,7 @@ requires-dist = [
     { name = "sentence-transformers", marker = "extra == 'benchmark'", specifier = ">=3.0" },
     { name = "tiktoken", marker = "extra == 'benchmark'", specifier = ">=0.7" },
     { name = "tqdm", specifier = ">=4.60" },
-    { name = "vicinity", specifier = ">=0.4.4,<0.5" },
+    { name = "vicinity", specifier = ">=0.5.0,<0.6" },
 ]
 provides-extras = ["mcp", "benchmark", "dev"]
 
@@ -4410,18 +4411,17 @@ wheels = [
 
 [[package]]
 name = "vicinity"
-version = "0.4.4"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "orjson" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/bb/53571f1635ca2abbc99747732fe0d346da070ae3d483821e8f3628003c3a/vicinity-0.4.4.tar.gz", hash = "sha256:4e0ffe1bb078ce4604da7627d2f320c39d96d2529485d0eaa5e2c4cb2bb32b2b", size = 808513, upload-time = "2026-04-14T15:08:59.025Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/04/30/592d81e58d2e5071b96d770f7d97dcc58e2b018baf493ccdbcf0936ca21e/vicinity-0.5.0.tar.gz", hash = "sha256:82a2445ed9e54062effb0d26c9afb9a5aef9a44eba979e7616cb63936a7e0279", size = 812930, upload-time = "2026-12-14T16:20:00.281Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/55/519ef784441cee96bbea7a7c176aabae609cb881d59c617b5fa080afff3c/vicinity-0.4.4-py3-none-any.whl", hash = "sha256:38c34008229b0c4c88f94a21dbd3071f72d8110a2885de19005822306de2d20d", size = 28837, upload-time = "2026-04-14T15:08:57.431Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/81/94334b00f2f771601c2e63fe20912649c38268bd13debe0f6a9197f6e22e/vicinity-0.5.0-py3-none-any.whl", hash = "sha256:0f1c4d35967061b816dbcd741610c8981ba1e102935e1ff8e2393704ac82f677", size = 30127, upload-time = "2026-12-14T16:19:59.141Z" },
 ]
 
 [[package]]

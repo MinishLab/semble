@@ -27,7 +27,7 @@ classifiers = [
 ]
 dependencies = [
     "model2vec[sparse]>=0.12.1,<0.13.0",
-    "vicinity>=0.4.4,<0.5",
+    "vicinity>=0.5.0,<0.6",
     "numpy>=1.24.0",
     "pathspec>=0.12",
     "orjson",
@@ -150,3 +150,4 @@ exclude-newer = "1 week"
 model2vec = false
 model2vec-rs = false
 semble-grammars = false
+vicinity = false
