@@ -1,3 +1,4 @@
+import json
 import multiprocessing
 import threading
 import zlib
@@ -7,7 +8,6 @@ from typing import Any
 from unittest.mock import patch
 
 import numpy as np
-import orjson
 import pytest
 
 from semble.cache import load_previous_for_incremental
@@ -164,7 +164,7 @@ def _build_valid_cache(index_path: Path, mock_model: Any) -> dict:
 
     with patch("semble.index.index.load_model", return_value=(mock_model, "my/model")):
         SembleIndex.from_path(src).save(index_path)
-    return orjson.loads((index_path / "metadata.json").read_bytes())
+    return json.loads((index_path / "metadata.json").read_bytes())
 
 
 @pytest.mark.parametrize(
@@ -195,8 +195,8 @@ def test_load_previous_for_incremental_fails_closed(corrupt: str, tmp_path: Path
             metadata["sparse_model_path"] = "other/sparse"
         elif corrupt == "component_length_mismatch":
             chunks_path = index_path / "chunks.json"
-            chunks = orjson.loads(chunks_path.read_bytes())
-            chunks_path.write_bytes(orjson.dumps(chunks[:-1]))
+            chunks = json.loads(chunks_path.read_bytes())
+            chunks_path.write_bytes(json.dumps(chunks[:-1]).encode())
         elif corrupt == "length_mismatch":
             metadata["files"]["a.py"]["count"] += 5
         elif corrupt == "overlapping_entries":
@@ -207,7 +207,7 @@ def test_load_previous_for_incremental_fails_closed(corrupt: str, tmp_path: Path
             sparse.save(index_path / "sparse_index")
         elif corrupt == "corrupt_json":
             (index_path / "chunks.json").write_bytes(b"{not json")
-        (index_path / "metadata.json").write_bytes(orjson.dumps(metadata))
+        (index_path / "metadata.json").write_bytes(json.dumps(metadata).encode())
 
     with patch("semble.cache.find_index_from_cache_folder", return_value=index_path):
         result = load_previous_for_incremental("/some/path", "my/model", [ContentType.CODE])

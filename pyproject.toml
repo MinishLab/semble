@@ -30,7 +30,7 @@ dependencies = [
     "vicinity>=0.5.0,<0.6",
     "numpy>=1.24.0",
     "pathspec>=0.12",
-    "orjson",
+    "pydantic>=2.5,<3",
     "questionary>=2.0,<3.0",
     "semble-grammars>=0.1.2,<0.2",
     "tqdm>=4.60",

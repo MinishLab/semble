@@ -1,9 +1,9 @@
+import json
 import logging
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import orjson
 import pytest
 from model2vec import StaticModel
 
@@ -246,7 +246,7 @@ def test_roundtrip(tmp_path: Path, indexed_index: SembleIndex) -> None:
     """Test that saving and loading a folder leads to the same data."""
     assert indexed_index.chunks[0].to_dict()["location"] == indexed_index.chunks[0].location
     indexed_index.save(tmp_path)
-    assert "location" not in orjson.loads((tmp_path / "chunks.json").read_bytes())[0]
+    assert "location" not in json.loads((tmp_path / "chunks.json").read_bytes())[0]
     with patch.object(StaticModel, "from_pretrained"):
         index_2 = SembleIndex.load_from_disk(tmp_path)
     assert index_2.chunks == indexed_index.chunks
@@ -261,7 +261,6 @@ def test_load_save_roundtrip_preserves_manifest(tmp_path: Path, indexed_index: S
     with patch.object(StaticModel, "from_pretrained"):
         loaded = SembleIndex.load_from_disk(save_a)
     loaded.save(save_b)
-    import json
 
     manifest_a = json.loads((save_a / "metadata.json").read_text())["files"]
     manifest_b = json.loads((save_b / "metadata.json").read_text())["files"]
@@ -309,16 +308,16 @@ def test_load_from_disk_rejects_incompatible_state(
     indexed_index.save(tmp_path)
     if corruption == "version":
         path = tmp_path / "metadata.json"
-        data = orjson.loads(path.read_bytes())
+        data = json.loads(path.read_bytes())
         del data["cache_version"]
     elif corruption == "sparse_model":
         path = tmp_path / "metadata.json"
-        data = orjson.loads(path.read_bytes())
+        data = json.loads(path.read_bytes())
         data["sparse_model_path"] = "other/sparse"
     else:
         path = tmp_path / "chunks.json"
-        data = orjson.loads(path.read_bytes())[:-1]
-    path.write_bytes(orjson.dumps(data))
+        data = json.loads(path.read_bytes())[:-1]
+    path.write_bytes(json.dumps(data).encode())
 
     with pytest.raises(ValueError, match=message):
         SembleIndex.load_from_disk(tmp_path)

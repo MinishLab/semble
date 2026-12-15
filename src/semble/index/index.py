@@ -12,8 +12,8 @@ from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
-import orjson
 from model2vec.model import StaticModel
+from pydantic_core import from_json, to_json
 from vicinity.backends.basic import BasicArgs
 
 from semble.cache import get_validated_cache, load_previous_for_incremental
@@ -24,7 +24,7 @@ from semble.index.sparse_index import SparseIndex
 from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, PersistencePath, PreviousIndex
 from semble.search import _search_semantic, search
 from semble.stats import save_search_stats
-from semble.types import CallType, Chunk, ContentType, IndexStats, SearchResult
+from semble.types import CHUNKS_ADAPTER, CallType, Chunk, ContentType, IndexStats, SearchResult
 from semble.utils import is_git_url, resolve_sparse_model_name
 
 _GIT_CLONE_TIMEOUT = int(os.environ.get("SEMBLE_CLONE_TIMEOUT", 60))
@@ -346,7 +346,7 @@ class SembleIndex:
             missing = ", ".join(str(p) for p in non_existent)
             raise FileNotFoundError(f"Index not found at {path}. Missing: {missing}")
 
-        metadata = orjson.loads(persistence_paths.metadata.read_bytes())
+        metadata = from_json(persistence_paths.metadata.read_bytes())
         found_version = metadata.get("cache_version")
         if found_version != CACHE_FORMAT_VERSION:
             raise ValueError(
@@ -362,7 +362,7 @@ class SembleIndex:
 
         sparse_index = SparseIndex.load(persistence_paths.sparse_index)
         semantic_index = SelectableBasicBackend.load(persistence_paths.semantic_index)
-        chunks = [Chunk.from_dict(item) for item in orjson.loads(persistence_paths.chunks.read_bytes())]
+        chunks = CHUNKS_ADAPTER.validate_json(persistence_paths.chunks.read_bytes())
         if not (len(chunks) == len(sparse_index.doc_order) == semantic_index.vectors.shape[0]):
             raise ValueError("Persisted index components have inconsistent document counts")
         root_path = metadata["root_path"]
@@ -397,7 +397,7 @@ class SembleIndex:
 
         self._sparse_index.save(persistence_paths.sparse_index)
         self._semantic_index.save(persistence_paths.semantic_index)
-        persistence_paths.chunks.write_bytes(orjson.dumps(self.chunks))
+        persistence_paths.chunks.write_bytes(CHUNKS_ADAPTER.dump_json(self.chunks))
 
         root_str = None if self._root is None else str(self._root)
         metadata = {
@@ -410,7 +410,7 @@ class SembleIndex:
             "cache_version": CACHE_FORMAT_VERSION,
             "files": self._manifest,
         }
-        persistence_paths.metadata.write_bytes(orjson.dumps(metadata))
+        persistence_paths.metadata.write_bytes(to_json(metadata))
 
 
 def _build(
