@@ -7,15 +7,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import orjson
-
 from semble.chunking.chunking import _DESIRED_CHUNK_LENGTH_CHARS
 from semble.index.dense import SelectableBasicBackend
 from semble.index.file_walker import walk_files
 from semble.index.files import FileStatus, get_extensions, get_file_status
 from semble.index.sparse_index import SparseIndex
 from semble.index.types import CACHE_FORMAT_VERSION, FileManifestEntry, PersistencePath, PreviousIndex, make_chunk_id
-from semble.types import Chunk, ContentType
+from semble.types import CHUNKS_ADAPTER, ContentType
 from semble.utils import is_git_url, resolve_model_name, resolve_sparse_model_name
 
 logger = logging.getLogger(__name__)
@@ -189,7 +187,7 @@ def load_previous_for_incremental(
             return None
         manifest = {indexed_path: FileManifestEntry(**entry) for indexed_path, entry in raw_manifest.items()}
 
-        chunks = [Chunk.from_dict(item) for item in orjson.loads(persistence_path.chunks.read_bytes())]
+        chunks = CHUNKS_ADAPTER.validate_json(persistence_path.chunks.read_bytes())
 
         vectors = SelectableBasicBackend.load(persistence_path.semantic_index).vectors
         sparse_index = SparseIndex.load(persistence_path.sparse_index)
@@ -209,6 +207,6 @@ def load_previous_for_incremental(
             return None
 
         return PreviousIndex(chunks=chunks, vectors=vectors, manifest=manifest, sparse_index=sparse_index)
-    except (OSError, orjson.JSONDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
         logger.debug("Unable to reuse incremental cache for %s", path, exc_info=True)
         return None

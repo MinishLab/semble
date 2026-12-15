@@ -6,6 +6,7 @@ from typing import Any, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
+from pydantic import TypeAdapter
 
 EmbeddingMatrix: TypeAlias = npt.NDArray[np.float32]
 
@@ -51,6 +52,9 @@ class Chunk:
         """Create a Chunk from a dict."""
         data.pop("location", None)
         return cls(**data)
+
+
+CHUNKS_ADAPTER = TypeAdapter(list[Chunk])
 
 
 @dataclass(frozen=True, slots=True)
