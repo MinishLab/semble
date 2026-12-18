@@ -26,6 +26,8 @@ from semble.types import ContentType
         ("hook", b"#!/usr/bin/zsh\n", "zsh"),
         ("odd", b"#!/usr/bin/env unknown-interpreter\n", None),
         ("notes", b"no shebang here\n", None),
+        ("bare", b"#!\n", None),
+        ("env-only", b"#!/usr/bin/env\n", None),
         ("binary", b"\x7fELF\x02\x01\x01\x00", None),
         ("missing", None, None),
     ],

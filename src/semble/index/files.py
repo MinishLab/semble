@@ -482,13 +482,16 @@ def file_extension(path: Path) -> str:
             first_line = f.readline(256)
     except OSError:
         return ""
-    words = first_line.removeprefix(b"#!").decode("utf-8", "replace").split() if first_line.startswith(b"#!") else []
-    if words and words[0].endswith("/env"):
-        words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]  # #!/usr/bin/env -S A=1 python3
+    if not first_line.startswith(b"#!"):
+        return ""
+    words = first_line[2:].decode("utf-8", "replace").split()
     if not words:
         return ""
-    interpreter = re.sub(r"[\d.]+$", "", Path(words[0]).name.lower())  # python3.12 -> python
-    language = _INTERPRETER_TO_LANGUAGE.get(interpreter, interpreter)
+    interpreter, *args = words
+    if interpreter.endswith("/env"):  # #!/usr/bin/env -S A=1 python3
+        interpreter = next((w for w in args if not w.startswith("-") and "=" not in w), "")
+    name = re.sub(r"[\d.]+$", "", Path(interpreter).name.lower())  # python3.12 -> python
+    language = _INTERPRETER_TO_LANGUAGE.get(name, name)
     return _LANGUAGE_TO_EXTENSIONS[language][0] if language in _LANGUAGE_TO_EXTENSIONS else ""
 
 
