@@ -484,7 +484,7 @@ def file_extension(path: Path) -> str:
         return ""
     words = first_line.removeprefix(b"#!").decode("utf-8", "replace").split() if first_line.startswith(b"#!") else []
     if words and words[0].endswith("/env"):
-        words = [w for w in words[1:] if not w.startswith("-")]  # #!/usr/bin/env -S python3
+        words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]  # #!/usr/bin/env -S A=1 python3
     if not words:
         return ""
     interpreter = re.sub(r"[\d.]+$", "", Path(words[0]).name.lower())  # python3.12 -> python

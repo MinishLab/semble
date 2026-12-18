@@ -22,6 +22,7 @@ from semble.types import ContentType
         ("deploy", b"#!/bin/sh\nrsync -a src dst\n", "bash"),
         ("tool", b"#!/usr/bin/env python3.12\n", "python"),
         ("serve", b"#!/usr/bin/env -S node --no-warnings\n", "javascript"),
+        ("utf8", b"#!/usr/bin/env -S PYTHONUTF8=1 python3\n", "python"),
         ("hook", b"#!/usr/bin/zsh\n", "zsh"),
         ("odd", b"#!/usr/bin/env unknown-interpreter\n", None),
         ("notes", b"no shebang here\n", None),
