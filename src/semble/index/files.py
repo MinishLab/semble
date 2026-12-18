@@ -1,4 +1,5 @@
 import os
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 from enum import Enum
@@ -454,9 +455,45 @@ _CONTENT_TYPE_LANGUAGES = {
 }
 
 
+_INTERPRETER_TO_LANGUAGE = {
+    "sh": "bash",
+    "dash": "bash",
+    "ksh": "bash",
+    "node": "javascript",
+    "nodejs": "javascript",
+    "bun": "javascript",
+    "deno": "typescript",
+    "rscript": "r",
+    "pwsh": "powershell",
+    "nu": "nushell",
+    "tclsh": "tcl",
+    "wish": "tcl",
+    "escript": "erlang",
+    "guile": "scheme",
+}
+
+
+def file_extension(path: Path) -> str:
+    """Return a file's extension, or for a file without one, the extension of the language its shebang names."""
+    if path.suffix:
+        return path.suffix.lower()
+    try:
+        with path.open("rb") as f:
+            first_line = f.readline(256)
+    except OSError:
+        return ""
+    if not first_line.startswith(b"#!"):
+        return ""
+    for word in reversed(re.findall(r"[a-z]+", first_line.decode("utf-8", "replace").lower())):
+        language = _INTERPRETER_TO_LANGUAGE.get(word, word)
+        if language in _LANGUAGE_TO_EXTENSIONS:
+            return _LANGUAGE_TO_EXTENSIONS[language][0]
+    return ""
+
+
 def detect_language(file_name: Path) -> str | None:
     """Detects the language of a file."""
-    return _EXTENSION_TO_LANGUAGE.get(file_name.suffix.lower())
+    return _EXTENSION_TO_LANGUAGE.get(file_extension(file_name))
 
 
 def get_extensions(types: Sequence[ContentType]) -> list[str]:

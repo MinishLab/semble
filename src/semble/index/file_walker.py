@@ -5,6 +5,8 @@ from pathlib import Path
 
 from pathspec import GitIgnoreSpec
 
+from semble.index.files import file_extension
+
 
 @dataclass(frozen=True)
 class IgnoreSpec:
@@ -163,5 +165,5 @@ def _walk(
 
         if is_dir:
             yield from _walk(item, inherited_specs, extensions)
-        elif entry.is_file() and (found or item.suffix.lower() in extensions):
+        elif entry.is_file() and (found or file_extension(item) in extensions):
             yield item
