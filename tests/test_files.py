@@ -13,11 +13,28 @@ from semble.index.files import (
 from semble.types import ContentType
 
 
-def test_detect_language() -> None:
-    """Test the detect_language function."""
-    assert detect_language(Path("a.py")) == "python"
-    assert detect_language(Path("b.js")) == "javascript"
-    assert detect_language(Path("c.txt")) is None
+@pytest.mark.parametrize(
+    ("name", "content", "language"),
+    [
+        ("a.py", b"", "python"),
+        ("b.js", b"", "javascript"),
+        ("c.txt", b"", None),
+        ("deploy", b"#!/bin/sh\nrsync -a src dst\n", "bash"),
+        ("tool", b"#!/usr/bin/env python3.12\n", "python"),
+        ("serve", b"#!/usr/bin/env -S node --no-warnings\n", "javascript"),
+        ("hook", b"#!/usr/bin/zsh\n", "zsh"),
+        ("odd", b"#!/usr/bin/env unknown-interpreter\n", None),
+        ("notes", b"no shebang here\n", None),
+        ("binary", b"\x7fELF\x02\x01\x01\x00", None),
+        ("missing", None, None),
+    ],
+)
+def test_detect_language(tmp_path: Path, name: str, content: bytes | None, language: str | None) -> None:
+    """Languages come from the extension, or from the shebang of a file without one."""
+    path = tmp_path / name
+    if content is not None:
+        path.write_bytes(content)
+    assert detect_language(path) == language
 
 
 def test_language_sets_are_consistent() -> None:
