@@ -484,15 +484,11 @@ def file_extension(path: Path) -> str:
         return ""
     if not first_line.startswith(b"#!"):
         return ""
-    words = first_line[2:].decode("utf-8", "replace").split()
-    if not words:
-        return ""
-    interpreter, *args = words
-    if interpreter.endswith("/env"):  # #!/usr/bin/env -S A=1 python3
-        interpreter = next((w for w in args if not w.startswith("-") and "=" not in w), "")
-    name = re.sub(r"[\d.]+$", "", Path(interpreter).name.lower())  # python3.12 -> python
-    language = _INTERPRETER_TO_LANGUAGE.get(name, name)
-    return _LANGUAGE_TO_EXTENSIONS[language][0] if language in _LANGUAGE_TO_EXTENSIONS else ""
+    for word in reversed(re.findall(r"[a-z]+", first_line.decode("utf-8", "replace").lower())):
+        language = _INTERPRETER_TO_LANGUAGE.get(word, word)
+        if language in _LANGUAGE_TO_EXTENSIONS:
+            return _LANGUAGE_TO_EXTENSIONS[language][0]
+    return ""
 
 
 def detect_language(file_name: Path) -> str | None:
