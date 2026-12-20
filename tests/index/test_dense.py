@@ -21,6 +21,19 @@ def test_save_load_roundtrip(tmp_path: Path) -> None:
     assert np.allclose(selectable.vectors, selectable_2.vectors)
 
 
+def test_query_empty_selector_returns_empty_arrays() -> None:
+    """Querying with an empty selector returns empty index and distance arrays per query vector."""
+    rng = np.random.default_rng(seed=42)
+    selectable = SelectableBasicBackend(rng.normal(size=(5, 16)).astype(np.float32), BasicArgs())
+    results = selectable.query(
+        rng.normal(size=(2, 16)).astype(np.float32),
+        k=3,
+        selector=np.empty(0, dtype=np.int_),
+    )
+    assert len(results) == 2
+    assert all(len(indices) == 0 and len(distances) == 0 for indices, distances in results)
+
+
 def _raise_download_error(_path: str) -> None:
     raise RuntimeError("Could not download model")
 

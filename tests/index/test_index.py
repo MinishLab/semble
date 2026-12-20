@@ -1,5 +1,6 @@
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -171,6 +172,44 @@ def test_search_with_filter_paths_does_not_crash(indexed_index: SembleIndex) -> 
     target_path = indexed_index.chunks[-1].file_path
     results = indexed_index.search("function", top_k=3, filter_paths=[target_path])
     assert all(r.chunk.file_path == target_path for r in results)
+
+
+@pytest.mark.parametrize(
+    ("query", "filter_languages", "filter_paths", "expected_paths"),
+    [
+        ("authenticate", ["rust"], None, set()),
+        ("authenticate", [], None, set()),
+        ("authenticate", None, ["missing.py"], set()),
+        ("authenticate", None, [], set()),
+        ("authenticate", ["javascript"], ["auth.py"], set()),
+        ("Config", None, ["auth.py"], {"auth.py"}),
+        ("how does ConfigManager work", None, ["auth.py"], {"auth.py"}),
+        ("Config", ["javascript"], None, {"app.js"}),
+        ("Config", ["python"], ["auth.py"], {"auth.py"}),
+    ],
+)
+def test_search_filters_enforce_intersection_empty_and_rerank_bounds(
+    mock_model: Any,
+    tmp_project: Path,
+    query: str,
+    filter_languages: list[str] | None,
+    filter_paths: list[str] | None,
+    expected_paths: set[str],
+) -> None:
+    """Language and path filters intersect, return [] when unmatched, and do not leak boosted definitions."""
+    (tmp_project / "config.py").write_text("class Config:\n    port = 8080\n\nclass ConfigManager:\n    pass\n")
+    (tmp_project / "app.js").write_text("function authenticate(token) {\n  return token === 'secret';\n}\n")
+    with patch("semble.index.index.load_model", return_value=(mock_model, "")):
+        index = SembleIndex.from_path(tmp_project)
+
+    results = index.search(query, filter_languages=filter_languages, filter_paths=filter_paths)
+    assert {r.chunk.file_path for r in results} == expected_paths
+
+
+def test_find_related_unmatched_language_returns_empty(indexed_index: SembleIndex) -> None:
+    """find_related returns [] when the seed chunk's language is absent from the index."""
+    rust_seed = replace(make_chunk("fn authenticate() {}", "src/lib.rs"), language="rust")
+    assert indexed_index.find_related(rust_seed, top_k=3) == []
 
 
 def test_search_without_reranking(indexed_index: SembleIndex) -> None:
