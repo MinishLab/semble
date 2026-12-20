@@ -1,4 +1,4 @@
-Use `semble search` to find code by describing what it does or naming a symbol, instead of grep. It returns file paths and line numbers; the index is built on first run and cached automatically.
+Use `semble search` to find code by describing what it does. If you already know the exact name of a function, class or string, grep for it instead. It returns file paths and line numbers; the index is built on first run and cached automatically.
 
 ```bash
 semble search "authentication flow" ./my-project --max-snippet-lines 10  # signature + first lines only
@@ -16,4 +16,3 @@ semble search "invoice endpoint" ./service-a ../service-b                # sever
 2. Navigate directly to the returned file and line. Do not re-search or grep for the same content.
 3. Optionally run `semble find-related` with a result's file and line, and the same `--content`, to discover related code.
 4. If the answer may live in a sibling repo, pass all relevant repo paths to one `semble search` call.
-5. Use a literal text search only when you need every occurrence of a literal string across the whole repo (e.g., all callers of a renamed function).

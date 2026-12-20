@@ -23,10 +23,9 @@ from semble.version import __version__
 
 logger = logging.getLogger(__name__)
 
-_REPO_DESCRIPTION = (
-    "A local directory path or https:// or http:// git URL (e.g. https://github.com/org/repo) to index and "
-    "search, or a list of them to search several repos at once. Indexes are cached after the first call, "
-    "so repeat queries are fast. Multi-repo results prefix file_path with the repo name."
+_REPO_DESCRIPTION = "Local directory or https:// git URL, or a list of them to search together."
+_SNIPPET_DESCRIPTION = (
+    "Lines per result: 10 shows the signature and first lines, 0 only the location, null the full chunk."
 )
 
 _CACHE_MAX_SIZE = 10  # Max number of cached indexes to keep in memory
@@ -76,44 +75,27 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         "semble",
         version=__version__,
         instructions=(
-            "Instant code search for any local or remote git repository. "
-            "Call `search` once with a focused query, it returns the file path and exact line. "
-            "Navigate directly to that file at the given line; do not grep for the same content. "
-            "Use `find_related` to discover similar code elsewhere in the same repo. "
-            "When working in a local project, pass the project root as `repo`. "
-            "For remote repos, pass an explicit https:// URL. Never guess or infer URLs."
+            "Code search for local or remote git repositories. Use `search` to find code by what it does; "
+            "grep for exact names. Go straight to the returned file and line. "
+            "Pass the project root or an explicit https:// URL as `repo`; never guess URLs."
         ),
     )
 
-    @server.tool()
+    @server.tool(structured_output=False)
     async def search(
         query: Annotated[str, Field(description="Natural language or code query.")],
         repo: Annotated[str | list[str], Field(description=_REPO_DESCRIPTION)],
         top_k: Annotated[int, Field(description="Number of results to return.", ge=1)] = 5,
         max_snippet_lines: Annotated[
             int | None,
-            Field(
-                description=(
-                    "Lines of source to include per result. "
-                    "Default (10): function/class signature + first body lines, enough to confirm the location. "
-                    "0: file path and line range only. None: full chunk (~10-20 lines). "
-                    "If the snippet does not contain enough context to confirm you have the right location, "
-                    "call again with max_snippet_lines=None."
-                ),
-                ge=0,
-            ),
+            Field(description=_SNIPPET_DESCRIPTION, ge=0),
         ] = 10,
         content: Annotated[
             ContentSelection | None,
             Field(description="Content to search. Defaults to the MCP server's configured content."),
         ] = None,
     ) -> str:
-        """Search once with a focused query describing what the code does or its name.
-
-        Write queries using function/class names or behavior descriptions, not error messages.
-        Returns file paths and line numbers — navigate directly there, do not repeat the search.
-        Pass a git URL or local path as `repo`; indexes are cached for the session.
-        """
+        """Find code by what it does. Go straight to the returned file and line instead of searching again."""
         selected_content = _resolve_content_selection(content, default_content)
         try:
             index = await _get_index(repo, cache, selected_content)
@@ -124,7 +106,7 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
             return json.dumps({"error": "No results found."}, ensure_ascii=False)
         return json.dumps(format_results(query, results, max_snippet_lines, index.sources), ensure_ascii=False)
 
-    @server.tool()
+    @server.tool(structured_output=False)
     async def find_related(
         file_path: Annotated[
             str,
@@ -135,25 +117,14 @@ def create_server(cache: _IndexCache, default_content: Sequence[ContentType] = (
         top_k: Annotated[int, Field(description="Number of similar chunks to return.", ge=1)] = 5,
         max_snippet_lines: Annotated[
             int | None,
-            Field(
-                description=(
-                    "Lines of source per result. "
-                    "Default 10 = signature + first body lines. 0 = location only. None = full chunk."
-                ),
-                ge=0,
-            ),
+            Field(description=_SNIPPET_DESCRIPTION, ge=0),
         ] = 10,
         content: Annotated[
             ContentSelection | None,
             Field(description="Content containing the related file. Defaults to the MCP server configuration."),
         ] = None,
     ) -> str:
-        """Find code similar to a known location.
-
-        Useful for discovering all implementations of an interface, all callers of a function,
-        or all tests for a class. Use after `search` when you need related code beyond the primary result.
-        Pass `file_path` and `line` from a prior search result.
-        """
+        """Find code similar to a location from a search result, e.g. other implementations, callers or tests."""
         selected_content = _resolve_content_selection(content, default_content)
         try:
             index = await _get_index(repo, cache, selected_content)
