@@ -105,6 +105,8 @@ class SelectableBasicBackend(CosineBasicBackend):
         effective_k = min(k, num_vectors)
         if selector is not None:
             effective_k = min(effective_k, len(selector))
+        if effective_k == 0:
+            return [(np.empty(0, dtype=np.int_), np.empty(0, dtype=self.vectors.dtype)) for _ in range(len(vectors))]
 
         # Batch the queries
         for index in range(0, len(vectors), 1024):

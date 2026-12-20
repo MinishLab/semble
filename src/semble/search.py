@@ -28,6 +28,8 @@ def _search_semantic(
     selector: npt.NDArray[np.int_] | None,
 ) -> list[SearchResult]:
     """Run semantic search for a query."""
+    if selector is not None and len(selector) == 0:
+        return []
     query_embedding = model.encode([query])
     indices, scores = semantic_index.query(query_embedding, k=top_k, selector=selector)[0]
     # Vicinity returns cosine distance; convert to similarity so higher = better.
@@ -51,6 +53,8 @@ def _search_sparse(
     selector: npt.NDArray[np.int_] | None,
 ) -> list[SearchResult]:
     """Return chunks ranked by sparse score, excluding zero-score results."""
+    if selector is not None and len(selector) == 0:
+        return []
     mask = selector_to_mask(selector, len(chunks))
     scores: npt.NDArray[np.float32] = sparse_index.get_scores(query, weight_mask=mask)
     indices = _sort_top_k(scores, top_k)
@@ -86,6 +90,9 @@ def search(
     :param rerank: Whether to perform code-tuned reranking. On by default for code search, off for docs search.
     :return: List of search results sorted by combined score descending.
     """
+    if selector is not None and len(selector) == 0:
+        return []
+
     alpha_weight = resolve_alpha(query, alpha)
 
     # Over-fetch candidates so the merged pool is large enough after union and re-ranking.
@@ -118,7 +125,8 @@ def search(
         # Boost files with multiple relevant chunks.
         boost_multi_chunk_files(combined_scores)
         # Boost queries with specific identifiers in them.
-        combined_scores = apply_query_boost(combined_scores, query, chunks)
+        candidate_chunks = [chunks[i] for i in selector] if selector is not None else chunks
+        combined_scores = apply_query_boost(combined_scores, query, candidate_chunks)
         # Rerank the top-k results by applying path-based penalties.
         ranked = rerank_topk(combined_scores, top_k, penalise_paths=alpha_weight < 1.0)
     else:

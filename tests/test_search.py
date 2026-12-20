@@ -204,3 +204,17 @@ def test_selectable_basic_backend_rejects_k_below_one(
     """SelectableBasicBackend.query guards against k < 1."""
     with pytest.raises(ValueError, match="k should be >= 1"):
         semantic.query(embeddings[:1], k=0)
+
+
+def test_search_selector_prevents_definition_boost_leak_and_handles_empty(
+    chunks: list[Chunk], semantic: SelectableBasicBackend, sparse: SparseIndex, mock_model: Any
+) -> None:
+    """search() keeps symbol-definition boosting within selector and returns [] for an empty selector."""
+    selector = np.array([0], dtype=np.int_)
+    results = search("how does UserService work", mock_model, semantic, sparse, chunks, top_k=4, selector=selector)
+    assert [r.chunk for r in results] == [chunks[0]]
+
+    empty = np.empty(0, dtype=np.int_)
+    assert _search_sparse("authenticate", sparse, chunks, top_k=4, selector=empty) == []
+    assert _search_semantic("authenticate", mock_model, semantic, chunks, top_k=4, selector=empty) == []
+    assert search("authenticate", mock_model, semantic, sparse, chunks, top_k=4, selector=empty) == []
