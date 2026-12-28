@@ -53,8 +53,6 @@ def _search_sparse(
     selector: npt.NDArray[np.int_] | None,
 ) -> list[SearchResult]:
     """Return chunks ranked by sparse score, excluding zero-score results."""
-    if selector is not None and len(selector) == 0:
-        return []
     mask = selector_to_mask(selector, len(chunks))
     scores: npt.NDArray[np.float32] = sparse_index.get_scores(query, weight_mask=mask)
     indices = _sort_top_k(scores, top_k)
