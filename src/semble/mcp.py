@@ -14,7 +14,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from semble.cache import get_validated_cache, save_index_to_cache
+from semble.cache import is_index_current, save_index_to_cache
 from semble.index import SembleIndex
 from semble.index.dense import load_model
 from semble.types import ContentType
@@ -278,7 +278,7 @@ class _IndexCache:
         self._merged = None  # may hold a reference to the evicted index
 
     async def _evict_if_stale(self, cache_key: _CacheKey) -> None:
-        """Evict a cached local-path entry whose on-disk cache no longer matches its files.
+        """Evict a cached local-path entry whose in-memory index no longer matches its files.
 
         Skipped while inside the cooldown window so repos that are slow to build aren't
         rebuilt faster than they can be served.
@@ -294,15 +294,15 @@ class _IndexCache:
             return
         if time.monotonic() < self._revalidate_after.get(cache_key, 0.0):
             return
-        validated = await asyncio.to_thread(get_validated_cache, cache_key[0], self._model_path, cache_key[1])
+        current = await asyncio.to_thread(is_index_current, cached.result(), cache_key[0])
         # Only evict if this entry hasn't already been replaced by a concurrent caller.
-        if validated is None and self._tasks.get(cache_key) is cached:
+        if not current and self._tasks.get(cache_key) is cached:
             self.evict(cache_key)
 
     async def get(self, source: str, content: Sequence[ContentType] = (ContentType.CODE,)) -> SembleIndex:
         """Return an index for the requested source, building and caching it on first access.
 
-        Local paths are revalidated against the on-disk cache on every call (subject to a
+        Local paths are revalidated against the files on disk on every call (subject to a
         cooldown scaled by build time), so an entry is rebuilt once its files change.
         """
         cache_key = self._compute_cache_key(source, content)

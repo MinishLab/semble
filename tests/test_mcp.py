@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -10,6 +11,8 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 from model2vec import StaticModel
 
+from semble.cache import save_index_to_cache
+from semble.index import SembleIndex
 from semble.mcp import _CACHE_MAX_SIZE, _IndexCache, create_server, serve
 from semble.types import Chunk, ContentType, SearchResult
 from semble.utils import format_results, is_git_url, resolve_chunk
@@ -142,7 +145,7 @@ async def test_index_cache_builds_and_caches(
     with (
         patch(f"semble.mcp.SembleIndex.{patch_target}", return_value=fake_index) as mock_build,
         patch("semble.mcp.save_index_to_cache") as mock_save,
-        patch("semble.mcp.get_validated_cache", return_value=Path("/fake/cache")),
+        patch("semble.mcp.is_index_current", return_value=True),
     ):
         first = await cache.get(resolved_source)
         second = await cache.get(resolved_source)
@@ -181,7 +184,7 @@ async def test_index_cache_staleness_check_scope(
     with (
         patch(f"semble.mcp.SembleIndex.{patch_target}", return_value=MagicMock()) as mock_build,
         patch("semble.mcp.save_index_to_cache"),
-        patch("semble.mcp.get_validated_cache", return_value=None) as mock_validate,
+        patch("semble.mcp.is_index_current", return_value=False) as mock_validate,
         # Disable the cooldown: real build duration (here, just thread-dispatch overhead) would
         # otherwise sometimes exceed the gap between the two get() calls below, flaking the test.
         patch("semble.mcp._MIN_REVALIDATE_FACTOR", 0),
@@ -193,13 +196,39 @@ async def test_index_cache_staleness_check_scope(
 
 
 @pytest.mark.anyio
+async def test_index_cache_reloads_when_another_process_refreshed_the_disk_cache(
+    cache: _IndexCache, mock_model: StaticModel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file change is picked up even if e.g. the CLI already saved a fresh index to disk."""
+    monkeypatch.setenv("SEMBLE_CACHE_LOCATION", str(tmp_path / "cache"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = repo / "app.py"
+    source.write_text("def old_function(): ...\n")
+    with (
+        patch("semble.index.index.load_model", return_value=(mock_model, cache._model_path)),
+        patch("semble.mcp._MIN_REVALIDATE_FACTOR", 0),
+    ):
+        before = await cache.get(str(repo))
+        source.write_text("def new_function(): ...\n")
+        mtime_ns = source.stat().st_mtime_ns + 1_000_000_000  # differs even on filesystems with coarse mtimes
+        os.utime(source, ns=(mtime_ns, mtime_ns))
+        save_index_to_cache(SembleIndex.from_path(repo, model_path=cache._model_path), str(repo))
+        after = await cache.get(str(repo))
+        unchanged = await cache.get(str(repo))
+    assert "old_function" in before.chunks[0].content
+    assert "new_function" in after.chunks[0].content
+    assert unchanged is after
+
+
+@pytest.mark.anyio
 async def test_index_cache_skips_staleness_check_during_cooldown(cache: _IndexCache, tmp_path: Path) -> None:
     """A slow-to-build local path is not revalidated again until its cooldown elapses."""
     cache_key = cache._compute_cache_key(str(tmp_path))
     cache._tasks[cache_key] = asyncio.create_task(_succeed())
     await asyncio.sleep(0)  # let the task finish
     cache._revalidate_after[cache_key] = time.monotonic() + 30.0  # a build that took 10s, just finished
-    with patch("semble.mcp.get_validated_cache") as mock_validate:
+    with patch("semble.mcp.is_index_current") as mock_validate:
         await cache._evict_if_stale(cache_key)
     mock_validate.assert_not_called()
 
@@ -218,7 +247,7 @@ async def test_index_cache_skips_staleness_check_for_failed_task(cache: _IndexCa
     cache_key = cache._compute_cache_key(str(tmp_path))
     cache._tasks[cache_key] = asyncio.create_task(_raise())
     await asyncio.sleep(0)  # let the task finish
-    with patch("semble.mcp.get_validated_cache") as mock_validate:
+    with patch("semble.mcp.is_index_current") as mock_validate:
         await cache._evict_if_stale(cache_key)
     mock_validate.assert_not_called()
 
@@ -233,12 +262,12 @@ async def test_index_cache_does_not_evict_entry_replaced_during_validation(cache
 
     replacement_task = object()
 
-    def _replace_entry_then_report_stale(*args: object, **kwargs: object) -> None:
+    def _replace_entry_then_report_stale(*args: object, **kwargs: object) -> bool:
         # Simulate a concurrent get() winning the race and installing a fresh task first.
         cache._tasks[cache_key] = replacement_task  # type: ignore[assignment]
-        return None
+        return False
 
-    with patch("semble.mcp.get_validated_cache", side_effect=_replace_entry_then_report_stale):
+    with patch("semble.mcp.is_index_current", side_effect=_replace_entry_then_report_stale):
         await cache._evict_if_stale(cache_key)
     assert cache._tasks.get(cache_key) is replacement_task
 
@@ -543,7 +572,7 @@ async def test_index_cache_idle_timeout_eviction(cache: _IndexCache, tmp_path: P
     with (
         patch("semble.mcp._CACHE_IDLE_TIMEOUT", 0.1),
         patch("semble.mcp.SembleIndex.from_path", side_effect=slow_build),
-        patch("semble.mcp.get_validated_cache", return_value=MagicMock()),
+        patch("semble.mcp.is_index_current", return_value=True),
     ):
         await cache.get(str(tmp_path))
         assert key in cache._tasks

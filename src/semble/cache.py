@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -141,12 +141,23 @@ def get_validated_cache(path: str, model_path: str | None, content: Sequence[Con
     if is_git_url(str(path)):
         return index_path
 
+    stored = {indexed_path: entry.get("mtime_ns") for indexed_path, entry in metadata.get("files", {}).items()}
+    return index_path if _files_match(path, content, stored) else None
+
+
+def is_index_current(index: "SembleIndex", path: str) -> bool:
+    """Return True if an in-memory index of a local path still matches the files on disk."""
+    indexed = {indexed_path: entry.mtime_ns for indexed_path, entry in index._manifest.items()}
+    return _files_match(path, index.content, indexed)
+
+
+def _files_match(path: str, content: Sequence[ContentType], mtimes: Mapping[str, int | None]) -> bool:
+    """Return True if mtimes lists exactly the indexable files under path; stops at the first difference."""
     extensions = get_extensions(content)
 
     path_as_path = Path(path).resolve()
     root_prefix = os.path.join(str(path_as_path), "")
-    stored_files = metadata.get("files", {})
-    current_files = []
+    matched = 0
     for file_path in walk_files(path_as_path, extensions=extensions):
         try:
             stat = file_path.stat()
@@ -154,16 +165,10 @@ def get_validated_cache(path: str, model_path: str | None, content: Sequence[Con
                 continue
         except FileNotFoundError:
             continue  # deleted mid-walk
-        indexed_path = str(file_path)[len(root_prefix) :]
-        stored = stored_files.get(indexed_path)
-        if stored is not None and stored.get("mtime_ns") != stat.st_mtime_ns:
-            return None
-        current_files.append(indexed_path)
-
-    if set(current_files) != set(stored_files):
-        return None
-
-    return index_path
+        if mtimes.get(str(file_path)[len(root_prefix) :]) != stat.st_mtime_ns:
+            return False
+        matched += 1
+    return matched == len(mtimes)
 
 
 def load_previous_for_incremental(
