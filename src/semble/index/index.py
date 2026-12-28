@@ -281,13 +281,16 @@ class SembleIndex:
         self, filter_languages: list[str] | None = None, filter_paths: list[str] | None = None
     ) -> npt.NDArray[np.int_] | None:
         """Create a vector of chunk indices to restrict retrieval to."""
-        selector = []
-        for language in filter_languages or []:
-            selector.extend(self._language_mapping.get(language, []))
-        for filename in filter_paths or []:
-            selector.extend(self._file_mapping.get(filename, []))
-
-        return np.unique(selector) if selector else None
+        selectors: list[npt.NDArray[np.int_]] = []
+        if filter_languages is not None:
+            ids = [idx for language in filter_languages for idx in self._language_mapping.get(language, [])]
+            selectors.append(np.unique(np.array(ids, dtype=np.int_)))
+        if filter_paths is not None:
+            ids = [idx for filename in filter_paths for idx in self._file_mapping.get(filename, [])]
+            selectors.append(np.unique(np.array(ids, dtype=np.int_)))
+        if not selectors:
+            return None
+        return selectors[0] if len(selectors) == 1 else np.intersect1d(selectors[0], selectors[1], assume_unique=True)
 
     def search(
         self,
