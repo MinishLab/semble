@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -3809,6 +3809,11 @@ benchmark = [
     { name = "sentence-transformers" },
     { name = "tiktoken" },
 ]
+mcp = [
+    { name = "mcp" },
+]
+
+[package.dev-dependencies]
 dev = [
     { name = "mypy" },
     { name = "pre-commit" },
@@ -3817,9 +3822,6 @@ dev = [
     { name = "pytest-cov" },
     { name = "ruff" },
 ]
-mcp = [
-    { name = "mcp" },
-]
 
 [package.metadata]
 requires-dist = [
@@ -3827,25 +3829,29 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'benchmark'", specifier = ">=3.7" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0,<3.0" },
     { name = "model2vec", extras = ["sparse"], specifier = ">=0.12.1,<0.13.0" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "numpy", specifier = ">=1.24.0" },
     { name = "numpy", marker = "extra == 'benchmark'", specifier = ">=1.24.0" },
     { name = "openai", marker = "extra == 'benchmark'", specifier = ">=1.50" },
     { name = "pathspec", specifier = ">=0.12" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.0" },
     { name = "pydantic", specifier = ">=2.5,<3" },
-    { name = "pydoclint", marker = "extra == 'dev'", specifier = ">=0.5.3" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "questionary", specifier = ">=2.0,<3.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.9.0" },
     { name = "semble-grammars", specifier = ">=0.1.2,<0.2" },
     { name = "sentence-transformers", marker = "extra == 'benchmark'", specifier = ">=3.0" },
     { name = "tiktoken", marker = "extra == 'benchmark'", specifier = ">=0.7" },
     { name = "tqdm", specifier = ">=4.60" },
     { name = "vicinity", specifier = ">=0.5.0,<0.6" },
 ]
-provides-extras = ["mcp", "benchmark", "dev"]
+provides-extras = ["mcp", "benchmark"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=1.0" },
+    { name = "pre-commit", specifier = ">=3.0" },
+    { name = "pydoclint", specifier = ">=0.5.3" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "pytest-cov", specifier = ">=5.0" },
+    { name = "ruff", specifier = ">=0.9.0" },
+]
 
 [[package]]
 name = "semble-grammars"
