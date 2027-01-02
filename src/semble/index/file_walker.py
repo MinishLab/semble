@@ -149,6 +149,13 @@ def _walk(
     extensions: frozenset[str],
 ) -> Iterator[Path]:
     """Recursive function for walking files under a directory."""
+    try:
+        with os.scandir(directory) as entries:
+            # Don't follow symlinks
+            items = sorted((Path(entry.path), entry) for entry in entries if not entry.is_symlink())
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        return  # unreadable, or removed or replaced since its parent was listed
+
     spec = _load_ignore_for_dir(directory)
     if spec is not None:
         inherited_specs = [
@@ -156,12 +163,6 @@ def _walk(
             IgnoreSpec(base=directory, spec=spec),
         ]
 
-    try:
-        with os.scandir(directory) as entries:
-            # Don't follow symlinks
-            items = sorted((Path(entry.path), entry) for entry in entries if not entry.is_symlink())
-    except (FileNotFoundError, NotADirectoryError):
-        return  # removed or replaced since its parent was listed
     for item, entry in items:
         is_dir = entry.is_dir()
         is_ignored, found = _is_ignored(item, is_dir, inherited_specs)
