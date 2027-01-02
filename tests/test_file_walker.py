@@ -1,3 +1,4 @@
+import os
 import shutil
 from pathlib import Path
 
@@ -202,6 +203,18 @@ def test_walk_files_skips_directory_deleted_during_walk(tmp_path: Path) -> None:
     shutil.rmtree(tmp_path / "b")
 
     assert [first, *walker] == [tmp_path / "a" / "one.py"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="chmod cannot lock a directory on Windows")
+def test_walk_files_skips_unreadable_directory(tmp_path: Path) -> None:
+    """A directory we have no permission to open is skipped instead of raising."""
+    _touch(tmp_path / "a.py")
+    _touch(tmp_path / "locked" / "b.py")
+    (tmp_path / "locked").chmod(0)
+    found = list(walk_files(tmp_path, [".py"]))
+    (tmp_path / "locked").chmod(0o700)  # let pytest clean up
+
+    assert found == [tmp_path / "a.py"]
 
 
 @pytest.mark.parametrize("layout", ["repo", "worktree", "no_git"])
