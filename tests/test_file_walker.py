@@ -223,6 +223,20 @@ def test_walk_files_honours_git_info_exclude(tmp_path: Path, layout: str) -> Non
     assert found == expected
 
 
+@pytest.mark.parametrize("search_root", ["app", "app/src"])
+def test_walk_files_stops_at_nested_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, search_root: str) -> None:
+    """Searching inside a nested repo honours its own ignore rules but not the workspace's."""
+    _touch(tmp_path / ".gitignore", "app/\n")
+    app = tmp_path / "app"
+    _touch(app / ".gitignore", "ignored.py\n")
+    (app / ".git").mkdir()
+    _touch(app / "src" / "auth.py")
+    _touch(app / "src" / "ignored.py")
+    monkeypatch.chdir(tmp_path)
+
+    assert list(walk_files(tmp_path / search_root, [".py"])) == [app / "src" / "auth.py"]
+
+
 @pytest.mark.parametrize(
     ("cwd", "search_root", "expected"),
     [
